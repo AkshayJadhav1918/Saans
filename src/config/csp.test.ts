@@ -1,24 +1,24 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
-import { buildCspString, CSP_DIRECTIVES } from '../src/config/csp';
-import { vitePluginCsp } from '../vite-plugin-csp';
+import { z } from 'zod';
+import { buildCspString, CSP_DIRECTIVES } from './csp';
+import { vitePluginCsp } from '../../vite-plugin-csp';
 
-interface VercelHeaderItem {
-  readonly key: string;
-  readonly value: string;
-}
-
-interface VercelConfig {
-  readonly headers?: readonly {
-    readonly source: string;
-    readonly headers: readonly VercelHeaderItem[];
-  }[];
-}
+const VercelConfigSchema = z.object({
+  headers: z
+    .array(
+      z.object({
+        source: z.string(),
+        headers: z.array(z.object({ key: z.string(), value: z.string() })),
+      }),
+    )
+    .optional(),
+});
 
 function getVercelHeaders(): Record<string, string> {
-  const raw = readFileSync(resolve(__dirname, '../vercel.json'), 'utf8');
-  const parsed = JSON.parse(raw) as VercelConfig;
+  const raw = readFileSync(resolve(__dirname, '../../vercel.json'), 'utf8');
+  const parsed = VercelConfigSchema.parse(JSON.parse(raw));
   const headerList = parsed.headers?.[0]?.headers ?? [];
   return Object.fromEntries(headerList.map((h) => [h.key, h.value]));
 }
@@ -43,7 +43,7 @@ describe('Content Security Policy configuration', () => {
     const plugin = vitePluginCsp();
     const mockHtml = '<!doctype html><html><head><title>Test</title></head><body></body></html>';
     if (typeof plugin.transformIndexHtml === 'function') {
-      const transformed = plugin.transformIndexHtml.call({} as never, mockHtml, {} as never);
+      const transformed: unknown = Reflect.apply(plugin.transformIndexHtml, {}, [mockHtml, {}]);
       if (typeof transformed === 'string') {
         expect(transformed).toContain('<meta http-equiv="Content-Security-Policy"');
         const headIdx = transformed.indexOf('<head>');

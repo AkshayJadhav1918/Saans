@@ -1,29 +1,41 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GeminiProvider } from '../src/ai/gemini';
-import { LocalProvider } from '../src/ai/local';
-import type { SanitizedPayload } from '../src/ai/port';
-import { answerWithFallback, explainWithFallback, selectProvider } from '../src/ai/select';
+import { GeminiProvider } from './gemini';
+import { LocalProvider } from './local';
+import type { SanitizedPayload } from './port';
+import { answerWithFallback, explainWithFallback, selectProvider } from './select';
 
 /** Wraps text in a mocked Gemini 200 JSON response. */
 function mockGeminiText(text: string) {
   return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text }] } }] }) };
 }
 
-describe('AI Providers & Fallback Engine', () => {
-  const payload: SanitizedPayload = {
-    aqiBandKey: 'aqi.band.hazardous',
-    roundedPm25: 350,
-    memberKinds: ['adult', 'child'],
-    actions: [
-      { id: 'purifier_bedroom', deltaPercent: 50 },
-      { id: 'commute_n95_mask', deltaPercent: 25 },
-    ],
-    language: 'en',
-  };
+const payload: SanitizedPayload = {
+  aqiBandKey: 'aqi.band.hazardous',
+  roundedPm25: 350,
+  memberKinds: ['adult', 'child'],
+  actions: [
+    { id: 'purifier_bedroom', deltaPercent: 50 },
+    { id: 'commute_n95_mask', deltaPercent: 25 },
+  ],
+  language: 'en',
+};
 
-  beforeEach(() => vi.restoreAllMocks());
-  afterEach(() => vi.restoreAllMocks());
+function mockFetch(response: unknown): void {
+  global.fetch = vi.fn().mockResolvedValue(response);
+}
 
+function explain(apiKey = 'test-key') {
+  return GeminiProvider.explainPlan({ payload, apiKey });
+}
+
+function ask(question: string, apiKey = 'test-key') {
+  return GeminiProvider.answerQuestion({ question, payload, apiKey });
+}
+
+beforeEach(() => vi.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
+
+describe('LocalProvider', () => {
   it('LocalProvider explains plan deterministically and answers topic queries', async () => {
     const expEn = await LocalProvider.explainPlan({ payload });
     expect(expEn.ok).toBe(true);
@@ -68,17 +80,15 @@ describe('AI Providers & Fallback Engine', () => {
     });
     expect(ansHi.ok).toBe(true);
   });
+});
 
+describe('GeminiProvider validation', () => {
   it('GeminiProvider rejects calls with missing or empty API key', async () => {
-    const exp = await GeminiProvider.explainPlan({ payload, apiKey: '' });
+    const exp = await explain('');
     expect(exp.ok).toBe(false);
     if (!exp.ok) expect(exp.error).toBe('ai.error.missing_api_key');
 
-    const ans = await GeminiProvider.answerQuestion({
-      question: 'How to seal doors?',
-      payload,
-      apiKey: '   ',
-    });
+    const ans = await ask('How to seal doors?', '   ');
     expect(ans.ok).toBe(false);
   });
 
@@ -87,28 +97,26 @@ describe('AI Providers & Fallback Engine', () => {
       summary: 'Tomorrow PM2.5 drops to 89.',
       highlights: ['Outdoor air drops by 99%'],
     });
-    global.fetch = vi.fn().mockResolvedValue(mockGeminiText(badExp));
-    const expRes = await GeminiProvider.explainPlan({ payload, apiKey: 'test-key' });
-    expect(expRes).toEqual({ ok: false, error: 'ai.error.ungrounded_numbers' });
+    mockFetch(mockGeminiText(badExp));
+    expect(await explain()).toEqual({ ok: false, error: 'ai.error.ungrounded_numbers' });
 
     const badAns = JSON.stringify({ text: 'Air quality improves by 77% overnight.' });
-    global.fetch = vi.fn().mockResolvedValue(mockGeminiText(badAns));
-    const ansRes = await GeminiProvider.answerQuestion({
-      question: 'How is air tomorrow?',
-      payload,
-      apiKey: 'test-key',
+    mockFetch(mockGeminiText(badAns));
+    expect(await ask('How is air tomorrow?')).toEqual({
+      ok: false,
+      error: 'ai.error.ungrounded_numbers',
     });
-    expect(ansRes).toEqual({ ok: false, error: 'ai.error.ungrounded_numbers' });
   });
+});
 
+describe('GeminiProvider retries and errors', () => {
   it('GeminiProvider retries on 500 error and HTTP 429', async () => {
     let callCount = 0;
     global.fetch = vi.fn().mockImplementation(async () => {
       callCount += 1;
       return { ok: false, status: 500 };
     });
-    const fail500 = await GeminiProvider.explainPlan({ payload, apiKey: 'test-key' });
-    expect(fail500).toEqual({ ok: false, error: 'ai.error.http_500' });
+    expect(await explain()).toEqual({ ok: false, error: 'ai.error.http_500' });
     expect(callCount).toBe(2);
 
     let rateLimitCalls = 0;
@@ -117,11 +125,7 @@ describe('AI Providers & Fallback Engine', () => {
       rateLimitCalls += 1;
       return rateLimitCalls === 1 ? { ok: false, status: 429 } : mockGeminiText(validAns);
     });
-    const ok429 = await GeminiProvider.answerQuestion({
-      question: 'Should we stay inside?',
-      payload,
-      apiKey: 'test-key',
-    });
+    const ok429 = await ask('Should we stay inside?');
     expect(ok429).toEqual({
       ok: true,
       value: { text: 'Stay indoors with your HEPA purifier running.' },
@@ -130,28 +134,24 @@ describe('AI Providers & Fallback Engine', () => {
   });
 
   it('GeminiProvider rejects bad upstream shape, empty text, and schema errors', async () => {
-    const badUpstream = { ok: true, json: async () => ({ candidates: 'bad' }) };
-    global.fetch = vi.fn().mockResolvedValue(badUpstream);
-    const badShape = await GeminiProvider.explainPlan({ payload, apiKey: 'test-key' });
-    expect(badShape).toEqual({ ok: false, error: 'ai.error.schema_violation' });
+    mockFetch({ ok: true, json: async () => ({ candidates: 'bad' }) });
+    expect(await explain()).toEqual({ ok: false, error: 'ai.error.schema_violation' });
 
-    global.fetch = vi.fn().mockResolvedValue(mockGeminiText(''));
-    const emptyRes = await GeminiProvider.explainPlan({ payload, apiKey: 'test-key' });
-    expect(emptyRes).toEqual({ ok: false, error: 'ai.error.empty_response' });
+    mockFetch(mockGeminiText(''));
+    expect(await explain()).toEqual({ ok: false, error: 'ai.error.empty_response' });
 
-    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 400 });
-    const badReq = await GeminiProvider.answerQuestion({ question: 'q?', payload, apiKey: 'k' });
-    expect(badReq).toEqual({ ok: false, error: 'ai.error.http_400' });
+    mockFetch({ ok: false, status: 400 });
+    expect(await ask('q?', 'k')).toEqual({ ok: false, error: 'ai.error.http_400' });
 
-    global.fetch = vi.fn().mockResolvedValue(mockGeminiText('NOT_JSON'));
-    const badJson = await GeminiProvider.answerQuestion({ question: 'q?', payload, apiKey: 'k' });
-    expect(badJson).toEqual({ ok: false, error: 'ai.error.schema_violation' });
+    mockFetch(mockGeminiText('NOT_JSON'));
+    expect(await ask('q?', 'k')).toEqual({ ok: false, error: 'ai.error.schema_violation' });
 
-    global.fetch = vi.fn().mockResolvedValue(mockGeminiText(JSON.stringify({ text: 'ok' })));
-    const errSchema = await GeminiProvider.answerQuestion({ question: 'q?', payload, apiKey: 'k' });
-    expect(errSchema).toEqual({ ok: false, error: 'ai.error.schema_violation' });
+    mockFetch(mockGeminiText(JSON.stringify({ text: 'ok' })));
+    expect(await ask('q?', 'k')).toEqual({ ok: false, error: 'ai.error.schema_violation' });
   });
+});
 
+describe('selectProvider and fallback helpers', () => {
   it('selectProvider and fallback helpers use LocalProvider when Gemini fails', async () => {
     expect(selectProvider().id).toBe('local');
     expect(selectProvider('valid-key').id).toBe('gemini');
@@ -175,13 +175,9 @@ describe('AI Providers & Fallback Engine', () => {
       text: 'Keep all windows sealed and operate a HEPA air cleaner continuously.',
       suggestedActionId: 'purifier_bedroom',
     });
-    global.fetch = vi.fn().mockResolvedValue(mockGeminiText(validAns));
+    mockFetch(mockGeminiText(validAns));
 
-    const ans = await GeminiProvider.answerQuestion({
-      question: 'How to clean air?',
-      payload,
-      apiKey: 'valid-key',
-    });
+    const ans = await ask('How to clean air?', 'valid-key');
     expect(ans.ok).toBe(true);
     if (ans.ok) {
       expect(ans.value.text).toContain('HEPA');

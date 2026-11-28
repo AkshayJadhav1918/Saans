@@ -1,9 +1,9 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GeminiProvider } from '../src/ai/gemini';
-import { AskPanel } from '../src/features/ask/AskPanel';
-import { executeAiQuestion } from '../src/features/ask/ask.helpers';
+import { GeminiProvider } from '../../ai/gemini';
+import { AskPanel } from './AskPanel';
+import { executeAiQuestion } from './ask.helpers';
 import {
   buildPayloadFromState,
   formatCharacterCount,
@@ -15,24 +15,24 @@ import {
   EXAMPLE_QUESTION_KEYS,
   MAX_QUESTION_LENGTH,
   type ExampleQuestionKey,
-} from '../src/features/ask/ask.viewmodel';
-import { useAppStore } from '../src/state/store';
+} from './ask.viewmodel';
+import { useAppStore } from '../../state/store';
 
-describe('Ask AI Feature Viewmodel and Panel', () => {
-  beforeEach(() => {
-    vi.restoreAllMocks();
-    useAppStore.setState({
-      language: 'en',
-      aiKey: '',
-      airData: null,
-      plan: null,
-    });
+beforeEach(() => {
+  vi.restoreAllMocks();
+  useAppStore.setState({
+    language: 'en',
+    aiKey: '',
+    airData: null,
+    plan: null,
   });
+});
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
+describe('Ask AI ViewModel & Direct Execution', () => {
   it('pure viewmodel functions format text and resolve mode correctly', () => {
     expect(getProviderMode('')).toBe('local');
     expect(getProviderMode('  ')).toBe('local');
@@ -66,6 +66,31 @@ describe('Ask AI Feature Viewmodel and Panel', () => {
     expect(payload.memberKinds).toEqual(['adult']);
   });
 
+  it('verifies ask viewmodel constants and direct ai execution', async () => {
+    expect(MAX_QUESTION_LENGTH).toBe(280);
+    expect(EXAMPLE_QUESTION_KEYS.length).toBe(3);
+    const exKey: ExampleQuestionKey = 'ask.example.1';
+    expect(exKey).toBe('ask.example.1');
+    expect(getProviderModeKey('')).toBe('ask.provider.local');
+    expect(getProviderModeKey('gemini-key')).toBe('ask.provider.gemini');
+
+    const res = await executeAiQuestion({
+      question: 'Should I wear a mask?',
+      payload: {
+        aqiBandKey: 'aqi.band.unhealthy',
+        roundedPm25: 200,
+        memberKinds: ['adult'],
+        actions: [],
+        language: 'en',
+      },
+      apiKey: '',
+    });
+    expect(res.answer.text.length).toBeGreaterThan(0);
+    expect(res.isFallback).toBe(false);
+  });
+});
+
+describe('AskPanel Mode, Disclosure & Chips', () => {
   it('renders provider mode badge and handles API key input and clearing', async () => {
     render(<AskPanel />);
     const badge = screen.getByTestId('mode-badge');
@@ -102,11 +127,16 @@ describe('Ask AI Feature Viewmodel and Panel', () => {
     const chip = screen.getByRole('button', { name: /Should I run my air purifier at night/i });
     await userEvent.click(chip);
 
-    const input = screen.getByLabelText(/Your Question/i) as HTMLInputElement;
-    expect(input.value).toContain('air purifier at night');
-    expect(screen.getByText(`${input.value.length}/280 characters`)).toBeDefined();
+    const input = screen.getByLabelText(/Your Question/i);
+    expect(input).toBeInstanceOf(HTMLInputElement);
+    if (input instanceof HTMLInputElement) {
+      expect(input.value).toContain('air purifier at night');
+      expect(screen.getByText(`${input.value.length}/280 characters`)).toBeDefined();
+    }
   });
+});
 
+describe('AskPanel Question Submission & Validation', () => {
   it('submits question and renders answer card with suggested action chip', async () => {
     render(<AskPanel />);
     const input = screen.getByLabelText(/Your Question/i);
@@ -151,28 +181,5 @@ describe('Ask AI Feature Viewmodel and Panel', () => {
     const input = screen.getByLabelText(/Your Question/i);
     await userEvent.type(input, 'a'.repeat(281));
     expect(sendBtn.hasAttribute('disabled')).toBe(true);
-  });
-
-  it('verifies ask viewmodel constants and direct ai execution', async () => {
-    expect(MAX_QUESTION_LENGTH).toBe(280);
-    expect(EXAMPLE_QUESTION_KEYS.length).toBe(3);
-    const exKey: ExampleQuestionKey = 'ask.example.1';
-    expect(exKey).toBe('ask.example.1');
-    expect(getProviderModeKey('')).toBe('ask.provider.local');
-    expect(getProviderModeKey('gemini-key')).toBe('ask.provider.gemini');
-
-    const res = await executeAiQuestion({
-      question: 'Should I wear a mask?',
-      payload: {
-        aqiBandKey: 'aqi.band.unhealthy',
-        roundedPm25: 200,
-        memberKinds: ['adult'],
-        actions: [],
-        language: 'en',
-      },
-      apiKey: '',
-    });
-    expect(res.answer.text.length).toBeGreaterThan(0);
-    expect(res.isFallback).toBe(false);
   });
 });

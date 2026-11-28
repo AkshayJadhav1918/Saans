@@ -77,15 +77,15 @@ export function findMatchingProperty(
   return matchedValue;
 }
 
-describe('Print Stylesheet Layout & Rules', () => {
-  const cssPath = path.resolve(process.cwd(), 'src/styles/print.css');
-  const cssText = fs.readFileSync(cssPath, 'utf-8');
-  const rules = parsePrintCss(cssText);
+const cssPath = path.resolve(process.cwd(), 'src/styles/print.css');
+const cssText = fs.readFileSync(cssPath, 'utf-8');
+const rules = parsePrintCss(cssText);
 
-  beforeEach(() => {
-    document.body.innerHTML = '';
-  });
+beforeEach(() => {
+  document.body.innerHTML = '';
+});
 
+describe('Print Stylesheet - Loading & Hidden UI', () => {
   it('successfully loads print stylesheet and parses rules', () => {
     expect(cssText.length).toBeGreaterThan(0);
     expect(rules.length).toBeGreaterThan(5);
@@ -121,7 +121,9 @@ describe('Print Stylesheet Layout & Rules', () => {
     expect(findMatchingProperty(chartControls, rules, 'display')).toContain('none');
     expect(findMatchingProperty(chartToggle, rules, 'display')).toContain('none');
   });
+});
 
+describe('Print Stylesheet - Visible Content & Footer', () => {
   it('displays community advisory and day plan panels prominently', () => {
     const advisory = document.createElement('section');
     advisory.id = 'community-advisory';
@@ -142,7 +144,9 @@ describe('Print Stylesheet Layout & Rules', () => {
     expect(findMatchingProperty(footer, rules, 'display')).toContain('block');
     expect(findMatchingProperty(footer, rules, 'border-top')).toContain('1px solid');
   });
+});
 
+describe('Print Stylesheet - Palette, Page Breaks & CSSOM', () => {
   it('enforces black-on-white palette and removes drop shadows', () => {
     const bodyRule = rules.find((r) => r.selector.includes('body'));
     expect(bodyRule).toBeDefined();

@@ -1,81 +1,76 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { GeminiProvider } from '../src/ai/gemini';
-import {
-  DISCLOSED_FIELDS,
-  DISCLOSURE_DESCRIPTIONS,
-  buildSanitizedPayload,
-} from '../src/ai/payload';
-import type { DayPlan, HouseholdProfile } from '../src/domain/types';
+import { GeminiProvider } from './gemini';
+import { DISCLOSED_FIELDS, DISCLOSURE_DESCRIPTIONS, buildSanitizedPayload } from './payload';
+import type { DayPlan, HouseholdProfile } from '../domain/types';
 
-describe('Privacy Canary and Data Minimization', () => {
-  const CANARY_CITY = 'CANARY_CITY_DELHI_SECRET_123';
-  const CANARY_NICKNAME = 'CANARY_NICKNAME_GUDDU_SECRET_456';
-  const CANARY_API_KEY = 'AIzaSyCANARY_SECRET_API_KEY_789';
+const CANARY_CITY = 'CANARY_CITY_DELHI_SECRET_123';
+const CANARY_NICKNAME = 'CANARY_NICKNAME_GUDDU_SECRET_456';
+const CANARY_API_KEY = 'AIzaSyCANARY_SECRET_API_KEY_789';
 
-  const canaryProfile: HouseholdProfile = {
-    id: 'h-secret-canary',
-    name: CANARY_NICKNAME,
-    city: CANARY_CITY,
-    commuteMode: 'commute_two_wheeler',
-    hasAirPurifier: true,
-    members: [
-      { id: 'canary-member-alpha', role: 'adult', hasRespiratoryCondition: false },
-      { id: 'canary-member-beta', role: 'child', hasRespiratoryCondition: true },
-    ],
-  };
+const canaryProfile: HouseholdProfile = {
+  id: 'h-secret-canary',
+  name: CANARY_NICKNAME,
+  city: CANARY_CITY,
+  commuteMode: 'commute_two_wheeler',
+  hasAirPurifier: true,
+  members: [
+    { id: 'canary-member-alpha', role: 'adult', hasRespiratoryCondition: false },
+    { id: 'canary-member-beta', role: 'child', hasRespiratoryCondition: true },
+  ],
+};
 
-  const samplePlan: DayPlan = {
-    baselineExposure: {
-      dailyDoseUg: 500,
-      averageBreathedPm25: 150,
-      cigaretteEquivalent: 6.8,
-      memberExposures: [],
-    },
-    rankedActions: [
-      {
-        action: {
-          id: 'purifier_bedroom',
-          category: 'indoor',
-          effort: 1,
-          costBand: 2,
-          titleKey: 'action.purifier_bedroom.title',
-          descriptionKey: 'action.purifier_bedroom.desc',
-          appliesTo: () => true,
-          apply: (s) => s,
-        },
-        deltaDoseUg: 200,
-        deltaPercent: 40,
-        deltaCigaretteEq: 2.7,
+const samplePlan: DayPlan = {
+  baselineExposure: {
+    dailyDoseUg: 500,
+    averageBreathedPm25: 150,
+    cigaretteEquivalent: 6.8,
+    memberExposures: [],
+  },
+  rankedActions: [
+    {
+      action: {
+        id: 'purifier_bedroom',
+        category: 'indoor',
+        effort: 1,
+        costBand: 2,
+        titleKey: 'action.purifier_bedroom.title',
+        descriptionKey: 'action.purifier_bedroom.desc',
+        appliesTo: () => true,
+        apply: (s) => s,
       },
-    ],
-    optimizedScenario: { hours: [] },
-    optimizedExposure: {
-      dailyDoseUg: 300,
-      averageBreathedPm25: 90,
-      cigaretteEquivalent: 4.1,
-      memberExposures: [],
+      deltaDoseUg: 200,
+      deltaPercent: 40,
+      deltaCigaretteEq: 2.7,
     },
-    bestWindows: [],
-    generatedAt: '2026-11-19T08:00:00.000Z',
-  };
+  ],
+  optimizedScenario: { hours: [] },
+  optimizedExposure: {
+    dailyDoseUg: 300,
+    averageBreathedPm25: 90,
+    cigaretteEquivalent: 4.1,
+    memberExposures: [],
+  },
+  bestWindows: [],
+  generatedAt: '2026-11-19T08:00:00.000Z',
+};
 
-  beforeEach(() => {
-    vi.restoreAllMocks();
+function buildCanaryPayload() {
+  return buildSanitizedPayload({
+    profile: canaryProfile,
+    aqiBandKey: 'aqi.band.unhealthy',
+    pm25: 185,
+    dayPlan: samplePlan,
+    language: 'en',
   });
+}
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
+beforeEach(() => vi.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 
+describe('Privacy Canary - Payload & Disclosure', () => {
   it('buildSanitizedPayload strictly strips city, name, member ids, and coordinates', () => {
-    const payload = buildSanitizedPayload({
-      profile: canaryProfile,
-      aqiBandKey: 'aqi.band.unhealthy',
-      pm25: 185,
-      dayPlan: samplePlan,
-      language: 'en',
-    });
+    const payload = buildCanaryPayload();
     const serialized = JSON.stringify(payload);
 
     expect(serialized).not.toContain(CANARY_CITY);
@@ -84,7 +79,6 @@ describe('Privacy Canary and Data Minimization', () => {
     expect(serialized).not.toContain('canary-member-alpha');
     expect(serialized).not.toContain('canary-member-beta');
 
-    // Only allowlisted keys exist in payload
     const keys = Object.keys(payload);
     const expectedContextFields = DISCLOSED_FIELDS.filter((f) => f !== 'userQuestion');
     expect(keys.sort()).toEqual(expectedContextFields.sort());
@@ -94,7 +88,9 @@ describe('Privacy Canary and Data Minimization', () => {
     const describedFields = DISCLOSURE_DESCRIPTIONS.map((d) => d.field);
     expect(describedFields.sort()).toEqual([...DISCLOSED_FIELDS].sort());
   });
+});
 
+describe('Privacy Canary - Outbound Plan Request', () => {
   it('captures outbound Gemini request body and verifies total absence of canary PII', async () => {
     let capturedUrl = '';
     let capturedBody = '';
@@ -125,34 +121,26 @@ describe('Privacy Canary and Data Minimization', () => {
       };
     });
 
-    const payload = buildSanitizedPayload({
-      profile: canaryProfile,
-      aqiBandKey: 'aqi.band.unhealthy',
-      pm25: 185,
-      dayPlan: samplePlan,
-      language: 'en',
+    const res = await GeminiProvider.explainPlan({
+      payload: buildCanaryPayload(),
+      apiKey: CANARY_API_KEY,
     });
-    const res = await GeminiProvider.explainPlan({ payload, apiKey: CANARY_API_KEY });
-
     expect(res.ok).toBe(true);
     expect(capturedBody).not.toContain(CANARY_CITY);
     expect(capturedBody).not.toContain(CANARY_NICKNAME);
     expect(capturedBody).not.toContain('h-secret-canary');
-
-    // API Key must never be in the URL query string
     expect(capturedUrl).not.toContain(CANARY_API_KEY);
     expect(capturedUrl).not.toContain('key=');
-
-    // API Key must be passed exclusively via X-goog-api-key header
     expect(capturedHeaders).toMatchObject({ 'X-goog-api-key': CANARY_API_KEY });
 
-    // Verify API key is never written to localStorage or sessionStorage
     if (typeof window !== 'undefined') {
       expect(window.localStorage?.getItem('saans.api_key')).toBeNull();
       expect(window.sessionStorage?.getItem('saans.api_key')).toBeNull();
     }
   });
+});
 
+describe('Privacy Canary - Question Isolation', () => {
   it('canary typed inside question is present only in question field, nowhere else', async () => {
     let capturedBody = '';
 
@@ -169,13 +157,7 @@ describe('Privacy Canary and Data Minimization', () => {
     });
 
     const QUESTION_CANARY = 'QUESTION_CANARY_SECRET_789';
-    const payload = buildSanitizedPayload({
-      profile: canaryProfile,
-      aqiBandKey: 'aqi.band.unhealthy',
-      pm25: 185,
-      dayPlan: samplePlan,
-      language: 'en',
-    });
+    const payload = buildCanaryPayload();
     const res = await GeminiProvider.answerQuestion({
       question: `Is it safe to walk? ${QUESTION_CANARY}`,
       payload,

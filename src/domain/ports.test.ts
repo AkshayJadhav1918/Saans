@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createSystemClock, createCounterIdGen } from '../src/domain/ports';
+import { createSystemClock, createCounterIdGen } from './ports';
 
 describe('System clock and identifier generator ports', () => {
   it('provides timestamps from the system clock', () => {

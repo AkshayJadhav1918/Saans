@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, listActions } from '../src/domain/actions';
-import { ACTIONS_CATALOG } from '../src/domain/actions.catalog';
-import { buildAdvisory } from '../src/domain/advisory';
-import { classifyAqi } from '../src/domain/aqi';
-import { computeExposure, evaluateRiskBand } from '../src/domain/exposure';
-import { roundInteger, roundOneDecimal } from '../src/domain/format';
+import { applyAction, listActions } from './actions';
+import { ACTIONS_CATALOG } from './actions.catalog';
+import { buildAdvisory } from './advisory';
+import { classifyAqi } from './aqi';
+import { computeExposure, evaluateRiskBand } from './exposure';
+import { roundInteger, roundOneDecimal } from './format';
 import {
   getMemberSensitivityWeight,
   hasVulnerableMembers,
   MAX_HOUSEHOLD_MEMBERS,
   validateHouseholdProfile,
-} from '../src/domain/household';
-import { buildDayPlan, rankActions } from '../src/domain/plan';
-import { bestWindows } from '../src/domain/schedule';
+} from './household';
+import { buildDayPlan, rankActions } from './plan';
+import { bestWindows } from './schedule';
 
 describe('Domain Module Direct Exports', () => {
   it('exports all domain functions and catalog definitions', () => {

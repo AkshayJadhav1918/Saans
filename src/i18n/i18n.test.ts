@@ -1,15 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { en } from '../src/i18n/en';
-import { hi } from '../src/i18n/hi';
-import { isTranslationKey, translate, translateDynamic } from '../src/i18n/index';
-import { MESSAGE_KEYS, type FeatureKeyGroup } from '../src/i18n/keys';
-import { useAppStore } from '../src/state/store';
+import { en } from './en';
+import { hi } from './hi';
+import { isTranslationKey, translate, translateDynamic } from './index';
+import { MESSAGE_KEYS, type FeatureKeyGroup } from './keys';
+import { useAppStore } from '../state/store';
 
-describe('i18n Localization Engine', () => {
+describe('i18n Dictionaries & Key Parity', () => {
   it('exports valid FeatureKeyGroup keys', () => {
     const group: FeatureKeyGroup = 'shell';
     expect(MESSAGE_KEYS[group]).toBeDefined();
   });
+
   it('enforces complete key parity between English and Hindi dictionaries', () => {
     const enKeys = Object.keys(en);
     const hiKeys = Object.keys(hi);
@@ -33,7 +34,9 @@ describe('i18n Localization Engine', () => {
       expect(hi).toHaveProperty(key);
     }
   });
+});
 
+describe('i18n Translation & Fallbacks', () => {
   it('interpolates single and multiple parameters accurately', () => {
     const interpolated = translate('en', 'plan.windows.hours', { start: 14, end: 16 });
     expect(interpolated).toBe('14:00 - 16:00');

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { A11Y_NAMES, type A11yNameKey } from '../src/shared/a11y-names';
+import { A11Y_NAMES, type A11yNameKey } from './a11y-names';
 import {
   AlertIcon,
   BandBadge,
@@ -19,9 +19,9 @@ import {
   Toggle,
   VisuallyHidden,
   WindIcon,
-} from '../src/shared';
+} from './index';
 
-describe('Shared UI Design System Components', () => {
+describe('Shared UI - Interactive Controls', () => {
   it('validates A11Y_NAMES keys and typing', () => {
     const key: A11yNameKey = 'buttons';
     expect(A11Y_NAMES[key]).toBeDefined();
@@ -83,7 +83,9 @@ describe('Shared UI Design System Components', () => {
     const select = screen.getByLabelText('Member Role');
     expect(select).toBeDefined();
   });
+});
 
+describe('Shared UI - Layout, Badges & Status', () => {
   it('Toggle renders role=switch and toggles state', async () => {
     let state = false;
     render(
@@ -143,7 +145,9 @@ describe('Shared UI Design System Components', () => {
     expect(screen.getByText('Very Unhealthy')).toBeDefined();
     expect(screen.getByText('Hazardous')).toBeDefined();
   });
+});
 
+describe('Shared UI - Chart & Icons', () => {
   it('Chart renders SVG line and toggles accessible data table alternative', async () => {
     const hourly = [
       { hour: 0, pm25: 120, aqi: 180 },

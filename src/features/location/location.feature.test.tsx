@@ -1,19 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { useAppStore } from '../src/state/store';
-import { PRESET_CITIES } from '../src/data/cities';
-import type { AirQualityData, GeoLocation } from '../src/data/types';
-import * as airModule from '../src/data/airquality';
-import * as geoModule from '../src/data/geocode';
-import { LocationPanel } from '../src/features/location/LocationPanel';
+import { useAppStore } from '../../state/store';
+import { PRESET_CITIES } from '../../data/cities';
+import type { AirQualityData, GeoLocation } from '../../data/types';
+import * as airModule from '../../data/airquality';
+import * as geoModule from '../../data/geocode';
+import { LocationPanel } from './LocationPanel';
 import {
   formatLocationName,
   formatPm25Display,
   parseManualPm25Input,
   resolveAqiBandKey,
   toLocationDisplayModel,
-} from '../src/features/location/location.viewmodel';
-import { ok } from '../src/domain/result';
+} from './location.viewmodel';
+import { ok } from '../../domain/result';
 
 const sampleLocation: GeoLocation = {
   id: 1273294,
@@ -30,6 +30,16 @@ const sampleAirData: AirQualityData = {
   hourly: [],
   isManual: false,
 };
+
+beforeEach(() => {
+  useAppStore.setState({
+    selectedCity: sampleLocation,
+    airData: sampleAirData,
+    isAirLoading: false,
+    airError: null,
+  });
+  vi.restoreAllMocks();
+});
 
 describe('location.viewmodel', () => {
   it('formats location names with admin1 or country correctly', () => {
@@ -64,19 +74,14 @@ describe('location.viewmodel', () => {
     expect(parseManualPm25Input('-5').ok).toBe(false);
     expect(parseManualPm25Input('1500').ok).toBe(false);
   });
+
+  it('resolves correct translation key for AQI bands', () => {
+    expect(resolveAqiBandKey('hazardous')).toBe('aqi.band.hazardous');
+    expect(resolveAqiBandKey('good')).toBe('aqi.band.good');
+  });
 });
 
-describe('LocationPanel Component', () => {
-  beforeEach(() => {
-    useAppStore.setState({
-      selectedCity: sampleLocation,
-      airData: sampleAirData,
-      isAirLoading: false,
-      airError: null,
-    });
-    vi.restoreAllMocks();
-  });
-
+describe('LocationPanel - Cities & Search', () => {
   it('renders preset city chips and highlights selected city', () => {
     render(<LocationPanel />);
     const delhiChip = screen.getByRole('button', { name: 'Delhi' });
@@ -128,7 +133,9 @@ describe('LocationPanel Component', () => {
       expect(airSpy).toHaveBeenCalledWith(28.4, 77.3);
     });
   });
+});
 
+describe('LocationPanel - Live Card, Manual Entry & States', () => {
   it('renders live card with AQI, PM2.5, attribution, and updated text', () => {
     render(<LocationPanel />);
     expect(screen.getByText('220')).toBeDefined();
@@ -171,10 +178,5 @@ describe('LocationPanel Component', () => {
     await waitFor(() => {
       expect(spy).toHaveBeenCalled();
     });
-  });
-
-  it('resolves correct translation key for AQI bands', () => {
-    expect(resolveAqiBandKey('hazardous')).toBe('aqi.band.hazardous');
-    expect(resolveAqiBandKey('good')).toBe('aqi.band.good');
   });
 });

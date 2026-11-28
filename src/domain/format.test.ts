@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { roundInteger, roundOneDecimal } from '../src/domain/format';
+import { roundInteger, roundOneDecimal } from './format';
 
 describe('Format Engine', () => {
   describe('roundInteger', () => {

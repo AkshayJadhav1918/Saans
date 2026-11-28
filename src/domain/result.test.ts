@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ok, err, map } from '../src/domain/result';
+import { ok, err, map } from './result';
 
 describe('Result container and combinators', () => {
   it('creates successful Ok results holding values', () => {

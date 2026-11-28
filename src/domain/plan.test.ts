@@ -1,24 +1,53 @@
 import { describe, expect, it } from 'vitest';
-import { buildBaselineScenario, buildDayPlan, rankActions } from '../src/domain/plan';
-import { listActions } from '../src/domain/actions';
+import { buildBaselineScenario, buildDayPlan, rankActions } from './plan';
+import { listActions } from './actions';
 import {
   formatCategoryLabel,
   formatRiskBandLabel,
   mapRiskToAqiBand,
-} from '../src/features/plan/plan.format';
+} from '../features/plan/plan.format';
 import {
   buildActionGroupViewModels,
   buildComparisonViewModel,
   buildMemberViewModels,
-} from '../src/features/plan/plan.viewmodel';
+} from '../features/plan/plan.viewmodel';
 import {
   defaultScenario as baselineScenario,
   mockClock,
   sampleHouseholdProfile as profile,
   sampleHourlySeries as highSmogHourly,
-} from './helpers';
+} from '../../tests/helpers';
 
-describe('Plan Engine (rankActions & buildDayPlan)', () => {
+const twoWheelerProfile = {
+  ...profile,
+  commuteMode: 'commute_two_wheeler' as const,
+  hasAirPurifier: false,
+};
+
+const metroProfile = {
+  ...profile,
+  commuteMode: 'commute_public' as const,
+  hasAirPurifier: false,
+};
+
+const purifierProfile = {
+  ...profile,
+  commuteMode: 'commute_two_wheeler' as const,
+  hasAirPurifier: true,
+};
+
+function buildPlanFor(targetProfile: typeof profile) {
+  return buildDayPlan(
+    {
+      hourly: highSmogHourly,
+      profile: targetProfile,
+      baselineScenario: buildBaselineScenario(targetProfile),
+    },
+    mockClock,
+  );
+}
+
+describe('Plan Engine - ranking and determinism', () => {
   it('ranks actions by exposure reduction efficiency per effort unit', () => {
     const ranked = rankActions({
       hourly: highSmogHourly,
@@ -27,7 +56,6 @@ describe('Plan Engine (rankActions & buildDayPlan)', () => {
     });
 
     expect(ranked.length).toBeGreaterThan(0);
-    // Actions with positive deltaDoseUg should appear before zero-delta qualitative actions
     const firstEffective = ranked[0];
     expect(firstEffective).toBeDefined();
     expect(firstEffective?.deltaDoseUg).toBeGreaterThan(0);
@@ -44,14 +72,7 @@ describe('Plan Engine (rankActions & buildDayPlan)', () => {
   });
 
   it('builds a complete day plan where optimized exposure is lower than baseline', () => {
-    const plan = buildDayPlan(
-      {
-        hourly: highSmogHourly,
-        profile,
-        baselineScenario,
-      },
-      mockClock,
-    );
+    const plan = buildDayPlan({ hourly: highSmogHourly, profile, baselineScenario }, mockClock);
 
     expect(plan.baselineExposure.dailyDoseUg).toBeGreaterThan(plan.optimizedExposure.dailyDoseUg);
     expect(plan.optimizedExposure.cigaretteEquivalent).toBeLessThan(
@@ -68,7 +89,9 @@ describe('Plan Engine (rankActions & buildDayPlan)', () => {
     expect(plan1.baselineExposure.dailyDoseUg).toBe(plan2.baselineExposure.dailyDoseUg);
     expect(plan1.optimizedExposure.dailyDoseUg).toBe(plan2.optimizedExposure.dailyDoseUg);
   });
+});
 
+describe('Plan Engine - viewmodel and formatting', () => {
   it('formats risk bands and categories across supported locales', () => {
     expect(mapRiskToAqiBand('low')).toBe('good');
     expect(mapRiskToAqiBand('moderate')).toBe('moderate');
@@ -117,24 +140,10 @@ describe('Plan Engine (rankActions & buildDayPlan)', () => {
     const groups = buildActionGroupViewModels(plan.rankedActions, 'hi');
     expect(groups.length).toBe(4);
   });
+});
 
-  it('builds deterministic baseline scenario driven by commuteMode and hasAirPurifier without double-counting', () => {
-    const twoWheelerProfile = {
-      ...profile,
-      commuteMode: 'commute_two_wheeler' as const,
-      hasAirPurifier: false,
-    };
-    const metroProfile = {
-      ...profile,
-      commuteMode: 'commute_public' as const,
-      hasAirPurifier: false,
-    };
-    const purifierProfile = {
-      ...profile,
-      commuteMode: 'commute_two_wheeler' as const,
-      hasAirPurifier: true,
-    };
-
+describe('Plan Engine - baseline lifestyle configuration', () => {
+  it('builds deterministic baseline scenarios for commuteMode and hasAirPurifier', () => {
     expect(buildBaselineScenario(metroProfile)).toEqual(buildBaselineScenario(metroProfile));
     expect(
       buildBaselineScenario(twoWheelerProfile).hours.find((h) => h.hour === 8)?.environment,
@@ -145,31 +154,12 @@ describe('Plan Engine (rankActions & buildDayPlan)', () => {
     expect(buildBaselineScenario(purifierProfile).hours.find((h) => h.hour === 0)?.purifier).toBe(
       'on_room',
     );
+  });
 
-    const twoWheelerPlan = buildDayPlan(
-      {
-        hourly: highSmogHourly,
-        profile: twoWheelerProfile,
-        baselineScenario: buildBaselineScenario(twoWheelerProfile),
-      },
-      mockClock,
-    );
-    const metroPlan = buildDayPlan(
-      {
-        hourly: highSmogHourly,
-        profile: metroProfile,
-        baselineScenario: buildBaselineScenario(metroProfile),
-      },
-      mockClock,
-    );
-    const purifierPlan = buildDayPlan(
-      {
-        hourly: highSmogHourly,
-        profile: purifierProfile,
-        baselineScenario: buildBaselineScenario(purifierProfile),
-      },
-      mockClock,
-    );
+  it('avoids double-counting purifier and metro actions against baseline', () => {
+    const twoWheelerPlan = buildPlanFor(twoWheelerProfile);
+    const metroPlan = buildPlanFor(metroProfile);
+    const purifierPlan = buildPlanFor(purifierProfile);
 
     expect(metroPlan.baselineExposure.dailyDoseUg).toBeLessThan(
       twoWheelerPlan.baselineExposure.dailyDoseUg,

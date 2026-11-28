@@ -1,22 +1,36 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createManualAirQuality, fetchAirQuality } from '../src/data/airquality';
-import { CACHE_TTL_MS, SessionCache } from '../src/data/cache';
-import { PRESET_CITIES } from '../src/data/cities';
-import { searchCities } from '../src/data/geocode';
-import { fetchJson } from '../src/data/http';
-import type { Clock } from '../src/domain/ports';
+import { createManualAirQuality, fetchAirQuality } from './airquality';
+import { CACHE_TTL_MS, SessionCache } from './cache';
+import { PRESET_CITIES } from './cities';
+import { searchCities } from './geocode';
+import { fetchJson } from './http';
+import type { Clock } from '../domain/ports';
 
-describe('Data Adapters & HTTP Engine', () => {
-  let mockTime = 100000;
-  const mockClock: Clock = { now: () => mockTime, iso: () => new Date(mockTime).toISOString() };
+let mockTime = 100000;
+const mockClock: Clock = { now: () => mockTime, iso: () => new Date(mockTime).toISOString() };
 
-  beforeEach(() => {
-    mockTime = 100000;
-    vi.restoreAllMocks();
-  });
+function mockHourlyResponse(pm25Val: number, aqiVal: number, includeCurrent: boolean) {
+  const hourly = {
+    time: Array.from({ length: 24 }, (_, i) => `2026-11-19T${i}:00`),
+    pm2_5: Array.from({ length: 24 }, () => pm25Val),
+    us_aqi: Array.from({ length: 24 }, () => aqiVal),
+  };
+  return {
+    ok: true,
+    headers: new Headers(),
+    json: async () =>
+      includeCurrent ? { current: { us_aqi: aqiVal, pm2_5: pm25Val }, hourly } : { hourly },
+  };
+}
 
-  afterEach(() => vi.restoreAllMocks());
+beforeEach(() => {
+  mockTime = 100000;
+  vi.restoreAllMocks();
+});
 
+afterEach(() => vi.restoreAllMocks());
+
+describe('HTTP Adapter (fetchJson)', () => {
   it('fetchJson handles successful responses', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -61,7 +75,9 @@ describe('Data Adapters & HTTP Engine', () => {
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.error).toBe('http.error.response_too_large');
   });
+});
 
+describe('Geocoding Adapter (searchCities)', () => {
   it('searchCities parses geocoding results and returns empty for short queries', async () => {
     const emptyRes = await searchCities('a');
     expect(emptyRes.ok).toBe(true);
@@ -83,51 +99,6 @@ describe('Data Adapters & HTTP Engine', () => {
     }
   });
 
-  it('fetchAirQuality parses Open-Meteo responses and populates 24h series', async () => {
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      headers: new Headers(),
-      json: async () => ({
-        current: { us_aqi: 250, pm2_5: 180 },
-        hourly: {
-          time: Array.from({ length: 24 }, (_, i) => `2026-11-19T${i}:00`),
-          pm2_5: Array.from({ length: 24 }, () => 180),
-          us_aqi: Array.from({ length: 24 }, () => 250),
-        },
-      }),
-    });
-
-    const res = await fetchAirQuality(28.6, 77.2);
-    expect(res.ok).toBe(true);
-    if (res.ok) {
-      expect(res.value.currentAqi).toBe(250);
-      expect(res.value.currentPm25).toBe(180);
-      expect(res.value.hourly.length).toBe(24);
-      expect(res.value.isManual).toBe(false);
-    }
-  });
-
-  it('fetchAirQuality handles missing current measurements and falls back to hourly series', async () => {
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      headers: new Headers(),
-      json: async () => ({
-        hourly: {
-          time: Array.from({ length: 24 }, (_, i) => `2026-11-19T${i}:00`),
-          pm2_5: Array.from({ length: 24 }, () => 120),
-          us_aqi: Array.from({ length: 24 }, () => 185),
-        },
-      }),
-    });
-
-    const res = await fetchAirQuality(28.6, 77.2);
-    expect(res.ok).toBe(true);
-    if (res.ok) {
-      expect(res.value.currentAqi).toBe(185);
-      expect(res.value.currentPm25).toBe(120);
-    }
-  });
-
   it('fetchAirQuality and searchCities return structured error on invalid JSON schemas', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -143,6 +114,32 @@ describe('Data Adapters & HTTP Engine', () => {
     expect(geoRes.ok).toBe(false);
     if (!geoRes.ok) expect(geoRes.error).toBe('geocode.error.invalid_format');
   });
+});
+
+describe('Air Quality Adapters', () => {
+  it('fetchAirQuality parses Open-Meteo responses and populates 24h series', async () => {
+    global.fetch = vi.fn().mockResolvedValue(mockHourlyResponse(180, 250, true));
+
+    const res = await fetchAirQuality(28.6, 77.2);
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.value.currentAqi).toBe(250);
+      expect(res.value.currentPm25).toBe(180);
+      expect(res.value.hourly.length).toBe(24);
+      expect(res.value.isManual).toBe(false);
+    }
+  });
+
+  it('fetchAirQuality handles missing current measurements and falls back to hourly series', async () => {
+    global.fetch = vi.fn().mockResolvedValue(mockHourlyResponse(120, 185, false));
+
+    const res = await fetchAirQuality(28.6, 77.2);
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.value.currentAqi).toBe(185);
+      expect(res.value.currentPm25).toBe(120);
+    }
+  });
 
   it('createManualAirQuality produces valid flat 24h synthetic series', () => {
     const manual = createManualAirQuality(150);
@@ -151,7 +148,9 @@ describe('Data Adapters & HTTP Engine', () => {
     expect(manual.hourly.length).toBe(24);
     expect(manual.hourly.every((h) => h.pm25 === 150)).toBe(true);
   });
+});
 
+describe('SessionCache & Preset Cities', () => {
   it('SessionCache caches items and honors expiration TTL', () => {
     expect(CACHE_TTL_MS).toBe(30 * 60 * 1000);
     const cache = new SessionCache<string>(mockClock);

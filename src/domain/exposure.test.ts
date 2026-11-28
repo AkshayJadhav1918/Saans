@@ -1,9 +1,20 @@
 import { describe, it, expect } from 'vitest';
-import { computeExposure, calculateEffectiveHourPm25 } from '../src/domain/exposure';
-import type { ExposureInput, ScenarioHour } from '../src/domain/types';
-import type { ParameterWithSource } from '../src/config/exposure-constants';
+import { computeExposure, calculateEffectiveHourPm25 } from './exposure';
+import type { ExposureInput, ScenarioHour } from './types';
+import type { ParameterWithSource } from '../config/exposure-constants';
 
-describe('Exposure computation engine', () => {
+const baseHour: ScenarioHour = {
+  hour: 8,
+  environment: 'indoor_home',
+  mask: 'none',
+  purifier: 'off',
+  windowsSealed: false,
+  cookingVentilated: true,
+  dampMopping: true,
+  biomassBurning: false,
+};
+
+describe('Exposure hourly calculations', () => {
   it('validates parameter structure containing documentation source', () => {
     const param: ParameterWithSource<number> = {
       value: 1.0,
@@ -12,16 +23,6 @@ describe('Exposure computation engine', () => {
     };
     expect(param.value).toBe(1.0);
   });
-  const baseHour: ScenarioHour = {
-    hour: 8,
-    environment: 'indoor_home',
-    mask: 'none',
-    purifier: 'off',
-    windowsSealed: false,
-    cookingVentilated: true,
-    dampMopping: true,
-    biomassBurning: false,
-  };
 
   it('calculates unsealed indoor home exposure accurately (golden test)', () => {
     // 100 ug/m3 outdoor * 0.60 factor = 60 ug/m3
@@ -42,7 +43,9 @@ describe('Exposure computation engine', () => {
     const conc = calculateEffectiveHourPm25(100, purifierHour);
     expect(conc).toBe(30);
   });
+});
 
+describe('Exposure 24h household computation', () => {
   it('computes 24h exposure and cigarette equivalence for a full household', () => {
     const hours = Array.from({ length: 24 }, (_, i) => ({ ...baseHour, hour: i }));
     const hourly = Array.from({ length: 24 }, (_, i) => ({ hour: i, pm25: 100, aqi: 174 }));
@@ -70,7 +73,9 @@ describe('Exposure computation engine', () => {
     expect(res.cigaretteEquivalent).toBe(2.7);
     expect(res.memberExposures).toHaveLength(2);
   });
+});
 
+describe('Exposure monotonicity and safety invariants', () => {
   it('preserves property invariant: higher outdoor PM never lowers inhaled dose', () => {
     const hourA: ScenarioHour = { ...baseHour };
     const low = calculateEffectiveHourPm25(50, hourA);

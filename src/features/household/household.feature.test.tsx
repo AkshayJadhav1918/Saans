@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { useAppStore } from '../src/state/store';
-import { createCounterIdGen } from '../src/domain/ports';
-import { HouseholdPanel } from '../src/features/household/HouseholdPanel';
-import { CommutePurifierCard, MemberItem } from '../src/features/household/MemberItem';
+import { useAppStore } from '../../state/store';
+import { createCounterIdGen } from '../../domain/ports';
+import { HouseholdPanel } from './HouseholdPanel';
+import { CommutePurifierCard, MemberItem } from './MemberItem';
 import {
   assessHouseholdSensitivity,
   assessMemberSensitivity,
@@ -16,31 +16,31 @@ import {
   validateHouseholdInputs,
   type CommuteOption,
   type RoleOption,
-} from '../src/features/household/household.viewmodel';
+} from './household.viewmodel';
 import {
   addMemberToList,
   performProfileSave,
   removeMemberFromList,
   toggleRespiratoryInList,
   updateMemberRoleInList,
-} from '../src/features/household/useHousehold';
+} from './useHousehold';
 
-describe('Household Feature', () => {
-  beforeEach(() => {
-    useAppStore.setState({
-      language: 'en',
-      profile: {
-        id: 'h_test',
-        name: 'Our Family',
-        city: 'Delhi',
-        members: [
-          { id: 'm1', role: 'adult', hasRespiratoryCondition: false },
-          { id: 'm2', role: 'child', hasRespiratoryCondition: false },
-        ],
-      },
-    });
+beforeEach(() => {
+  useAppStore.setState({
+    language: 'en',
+    profile: {
+      id: 'h_test',
+      name: 'Our Family',
+      city: 'Delhi',
+      members: [
+        { id: 'm1', role: 'adult', hasRespiratoryCondition: false },
+        { id: 'm2', role: 'child', hasRespiratoryCondition: false },
+      ],
+    },
   });
+});
 
+describe('Household ViewModel & List Helpers', () => {
   it('maps roles, commute modes and evaluates sensitivity metrics', () => {
     expect(getRoleLabelKey('child')).toBe('household.member.role.child');
     expect(getRoleLabelKey('elder')).toBe('household.member.role.elder');
@@ -63,6 +63,35 @@ describe('Household Feature', () => {
     expect(validateHouseholdInputs('', 'Delhi', [m]).ok).toBe(false);
   });
 
+  it('verifies list manipulation helpers and option types', () => {
+    const initial = [createDefaultMember('m1', 'adult')];
+    const added = addMemberToList(initial, 'm2', 'child');
+    expect(added).toHaveLength(2);
+
+    const updated = updateMemberRoleInList(added, 'm2', 'elder');
+    expect(updated[1]?.role).toBe('elder');
+
+    const toggled = toggleRespiratoryInList(updated, 'm2');
+    expect(toggled[1]?.hasRespiratoryCondition).toBe(true);
+
+    const removed = removeMemberFromList(toggled, 'm1');
+    expect(removed).toHaveLength(1);
+
+    const saveRes = performProfileSave(
+      { id: 'h1', name: 'Test', city: 'Delhi', members: removed },
+      'en',
+      () => {},
+    );
+    expect(saveRes.ok).toBe(true);
+
+    const commute: CommuteOption = { value: 'commute_car', labelKey: 'household.commute.car' };
+    const role: RoleOption = { value: 'child', labelKey: 'household.member.role.child' };
+    expect(commute.value).toBe('commute_car');
+    expect(role.value).toBe('child');
+  });
+});
+
+describe('MemberItem & CommutePurifierCard', () => {
   it('handles member item and commute card interactions', () => {
     const onRemove = vi.fn();
     const onRole = vi.fn();
@@ -102,7 +131,9 @@ describe('Household Feature', () => {
     fireEvent.click(screen.getByRole('switch'));
     expect(onPurifier).toHaveBeenCalledWith(true);
   });
+});
 
+describe('HouseholdPanel Interactions', () => {
   it('renders HouseholdPanel and edits household name', () => {
     render(<HouseholdPanel />);
     const nameInput = screen.getByLabelText(/household label/i);
@@ -154,33 +185,6 @@ describe('Household Feature', () => {
     fireEvent.click(saveBtn);
 
     expect(screen.getByText(/household name is required/i)).toBeInTheDocument();
-  });
-
-  it('verifies list manipulation helpers and option types', () => {
-    const initial = [createDefaultMember('m1', 'adult')];
-    const added = addMemberToList(initial, 'm2', 'child');
-    expect(added).toHaveLength(2);
-
-    const updated = updateMemberRoleInList(added, 'm2', 'elder');
-    expect(updated[1]?.role).toBe('elder');
-
-    const toggled = toggleRespiratoryInList(updated, 'm2');
-    expect(toggled[1]?.hasRespiratoryCondition).toBe(true);
-
-    const removed = removeMemberFromList(toggled, 'm1');
-    expect(removed).toHaveLength(1);
-
-    const saveRes = performProfileSave(
-      { id: 'h1', name: 'Test', city: 'Delhi', members: removed },
-      'en',
-      () => {},
-    );
-    expect(saveRes.ok).toBe(true);
-
-    const commute: CommuteOption = { value: 'commute_car', labelKey: 'household.commute.car' };
-    const role: RoleOption = { value: 'child', labelKey: 'household.member.role.child' };
-    expect(commute.value).toBe('commute_car');
-    expect(role.value).toBe('child');
   });
 
   it('clears stored household data when Clear Stored Data is clicked', () => {

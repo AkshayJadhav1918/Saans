@@ -3,21 +3,32 @@ import {
   getMemberSensitivityWeight,
   hasVulnerableMembers,
   validateHouseholdProfile,
-} from '../src/domain/household';
-import { bestWindows } from '../src/domain/schedule';
-import type { HourlySeries, HouseholdProfile } from '../src/domain/types';
+} from './household';
+import { bestWindows } from './schedule';
+import type { HourlySeries, HouseholdProfile } from './types';
 
-describe('Household & Schedule Engines', () => {
-  const validProfile: HouseholdProfile = {
-    id: 'h1',
-    name: 'Verma Family',
-    city: 'Patna',
-    members: [
-      { id: 'm1', role: 'adult', hasRespiratoryCondition: false },
-      { id: 'm2', role: 'elder', hasRespiratoryCondition: true },
-    ],
-  };
+const validProfile: HouseholdProfile = {
+  id: 'h1',
+  name: 'Verma Family',
+  city: 'Patna',
+  members: [
+    { id: 'm1', role: 'adult', hasRespiratoryCondition: false },
+    { id: 'm2', role: 'elder', hasRespiratoryCondition: true },
+  ],
+};
 
+const mockDiurnalHourly: HourlySeries = Array.from({ length: 24 }, (_, hour) => {
+  // PM2.5 typically dips in the afternoon (hours 12-16) and peaks at night/morning
+  let pm25 = 200;
+  if (hour >= 12 && hour <= 16) {
+    pm25 = 80;
+  } else if (hour >= 6 && hour <= 9) {
+    pm25 = 280;
+  }
+  return { hour, pm25, aqi: 250 };
+});
+
+describe('Household Validation Engine', () => {
   it('validates correct household profiles', () => {
     const res = validateHouseholdProfile(validProfile);
     expect(res.ok).toBe(true);
@@ -51,7 +62,9 @@ describe('Household & Schedule Engines', () => {
     };
     expect(validateHouseholdProfile(crowded).ok).toBe(false);
   });
+});
 
+describe('Household Sensitivity & Vulnerability', () => {
   it('correctly assesses vulnerable members in household', () => {
     expect(hasVulnerableMembers(validProfile)).toBe(true);
 
@@ -73,18 +86,9 @@ describe('Household & Schedule Engines', () => {
     expect(getMemberSensitivityWeight(child)).toBeCloseTo(1.3);
     expect(getMemberSensitivityWeight(elderSick)).toBeCloseTo(1.7);
   });
+});
 
-  const mockDiurnalHourly: HourlySeries = Array.from({ length: 24 }, (_, hour) => {
-    // PM2.5 typically dips in the afternoon (hours 12-16) and peaks at night/morning
-    let pm25 = 200;
-    if (hour >= 12 && hour <= 16) {
-      pm25 = 80;
-    } else if (hour >= 6 && hour <= 9) {
-      pm25 = 280;
-    }
-    return { hour, pm25, aqi: 250 };
-  });
-
+describe('Schedule Engine - bestWindows', () => {
   it('finds best non-overlapping windows for outdoor exercise', () => {
     const windows = bestWindows(mockDiurnalHourly, 'exercise', 2);
     expect(windows.length).toBe(2);

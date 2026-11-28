@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createCounterIdGen } from '../src/domain/ports';
-import type { ActionDef, DayPlan, HouseholdProfile } from '../src/domain/types';
+import { createCounterIdGen } from '../domain/ports';
+import type { ActionDef, DayPlan, HouseholdProfile } from '../domain/types';
 import {
   escapeIcsText,
   foldIcsLine,
@@ -9,7 +9,7 @@ import {
   formatTextPlan,
   generateIcsCalendar,
   generateTextPlan,
-} from '../src/exports';
+} from './index';
 
 const mockClock = { now: () => 1763539200000, iso: () => '2025-11-19T08:00:00.000Z' };
 

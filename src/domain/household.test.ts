@@ -4,20 +4,20 @@ import {
   hasVulnerableMembers,
   MAX_HOUSEHOLD_MEMBERS,
   validateHouseholdProfile,
-} from '../src/domain/household';
-import type { HouseholdMember, HouseholdProfile } from '../src/domain/types';
+} from './household';
+import type { HouseholdMember, HouseholdProfile } from './types';
 
-describe('Household Engine', () => {
-  const baseProfile: HouseholdProfile = {
-    id: 'h-100',
-    name: 'Sharma Family',
-    city: 'Delhi',
-    members: [
-      { id: 'm-1', role: 'adult', hasRespiratoryCondition: false },
-      { id: 'm-2', role: 'child', hasRespiratoryCondition: false },
-    ],
-  };
+const baseProfile: HouseholdProfile = {
+  id: 'h-100',
+  name: 'Sharma Family',
+  city: 'Delhi',
+  members: [
+    { id: 'm-1', role: 'adult', hasRespiratoryCondition: false },
+    { id: 'm-2', role: 'child', hasRespiratoryCondition: false },
+  ],
+};
 
+describe('Household Engine - profile validation', () => {
   it('validates a correct household profile', () => {
     const result = validateHouseholdProfile(baseProfile);
     expect(result.ok).toBe(true);
@@ -54,7 +54,9 @@ describe('Household Engine', () => {
       error: 'profile.error.city_required',
     });
   });
+});
 
+describe('Household Engine - member limits and ids', () => {
   it('rejects profiles with zero members', () => {
     const emptyMembers = { ...baseProfile, members: [] };
     expect(validateHouseholdProfile(emptyMembers)).toEqual({
@@ -96,7 +98,9 @@ describe('Household Engine', () => {
       error: 'profile.error.member_id_required',
     });
   });
+});
 
+describe('Household Engine - vulnerability detection', () => {
   it('detects vulnerable members correctly based on role and conditions', () => {
     const adultOnly: HouseholdProfile = {
       ...baseProfile,
@@ -122,7 +126,9 @@ describe('Household Engine', () => {
     };
     expect(hasVulnerableMembers(withAsthmaticAdult)).toBe(true);
   });
+});
 
+describe('Household Engine - sensitivity weights', () => {
   it('calculates sensitivity weights accurately for all demographics', () => {
     const healthyAdult: HouseholdMember = {
       id: '1',

@@ -1,38 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { calculateEffectiveHourPm25, computeExposure } from '../src/domain/exposure';
-import type {
-  ExposureInput,
-  HourlyReading,
-  HouseholdProfile,
-  ScenarioHour,
-} from '../src/domain/types';
+import { calculateEffectiveHourPm25, computeExposure } from './exposure';
+import type { ExposureInput, HourlyReading, HouseholdProfile, ScenarioHour } from './types';
 
-describe('Domain Mathematical Properties', () => {
+const profile: HouseholdProfile = {
+  id: 'h1',
+  name: 'Test Household',
+  city: 'Delhi',
+  members: [
+    { id: 'm1', role: 'adult', hasRespiratoryCondition: false },
+    { id: 'm2', role: 'child', hasRespiratoryCondition: false },
+    { id: 'm3', role: 'elder', hasRespiratoryCondition: true },
+  ],
+};
+
+const baseHour: ScenarioHour = {
+  hour: 12,
+  environment: 'indoor_home',
+  mask: 'none',
+  purifier: 'off',
+  windowsSealed: false,
+  cookingVentilated: true,
+  dampMopping: true,
+  biomassBurning: false,
+};
+
+describe('Domain Properties - Monotonicity', () => {
   it('types HourlyReading correctly', () => {
     const reading: HourlyReading = { hour: 0, pm25: 50, aqi: 100 };
     expect(reading.hour).toBe(0);
   });
-  const profile: HouseholdProfile = {
-    id: 'h1',
-    name: 'Test Household',
-    city: 'Delhi',
-    members: [
-      { id: 'm1', role: 'adult', hasRespiratoryCondition: false },
-      { id: 'm2', role: 'child', hasRespiratoryCondition: false },
-      { id: 'm3', role: 'elder', hasRespiratoryCondition: true },
-    ],
-  };
-
-  const baseHour: ScenarioHour = {
-    hour: 12,
-    environment: 'indoor_home',
-    mask: 'none',
-    purifier: 'off',
-    windowsSealed: false,
-    cookingVentilated: true,
-    dampMopping: true,
-    biomassBurning: false,
-  };
 
   it('monotonicity: higher outdoor PM2.5 never results in a lower inhaled dose', () => {
     const buildInput = (pm25: number): ExposureInput => ({
@@ -52,7 +48,9 @@ describe('Domain Mathematical Properties', () => {
     expect(exp250.dailyDoseUg).toBeGreaterThanOrEqual(exp100.dailyDoseUg);
     expect(exp500.dailyDoseUg).toBeGreaterThanOrEqual(exp250.dailyDoseUg);
   });
+});
 
+describe('Domain Properties - Safety Invariants', () => {
   it('safety invariant: wearing a mask never raises effective PM2.5 exposure', () => {
     const pm25 = 200;
     const noMask = calculateEffectiveHourPm25(pm25, { ...baseHour, mask: 'none' });

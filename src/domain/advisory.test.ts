@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildAdvisory } from '../src/domain/advisory';
-import { roundInteger, roundOneDecimal } from '../src/domain/format';
+import { buildAdvisory } from './advisory';
+import { roundInteger, roundOneDecimal } from './format';
 
 describe('Advisory & Formatting Engines', () => {
   it('correctly rounds integers and one decimal floats', () => {

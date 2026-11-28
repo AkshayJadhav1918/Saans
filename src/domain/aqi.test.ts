@@ -1,6 +1,27 @@
 import { describe, it, expect } from 'vitest';
-import { classifyAqi, getAqiResult } from '../src/domain/aqi';
-import { AQI_DATA_SOURCE, type AqiBreakpoint } from '../src/config/aqi-constants';
+import { classifyAqi, getAqiResult } from './aqi';
+import { AQI_DATA_SOURCE, type AqiBreakpoint } from '../config/aqi-constants';
+
+const cases: Array<[number, string]> = [
+  [-10, 'good'],
+  [0, 'good'],
+  [25, 'good'],
+  [50, 'good'],
+  [51, 'moderate'],
+  [75, 'moderate'],
+  [100, 'moderate'],
+  [101, 'unhealthy_sensitive'],
+  [125, 'unhealthy_sensitive'],
+  [150, 'unhealthy_sensitive'],
+  [151, 'unhealthy'],
+  [175, 'unhealthy'],
+  [200, 'unhealthy'],
+  [201, 'very_unhealthy'],
+  [250, 'very_unhealthy'],
+  [300, 'very_unhealthy'],
+  [301, 'hazardous'],
+  [500, 'hazardous'],
+];
 
 describe('AQI categorization engine', () => {
   it('documents open-meteo us_aqi data source in configuration', () => {
@@ -13,26 +34,6 @@ describe('AQI categorization engine', () => {
     };
     expect(sampleBreakpoint.band).toBe('good');
   });
-  const cases: Array<[number, string]> = [
-    [-10, 'good'],
-    [0, 'good'],
-    [25, 'good'],
-    [50, 'good'],
-    [51, 'moderate'],
-    [75, 'moderate'],
-    [100, 'moderate'],
-    [101, 'unhealthy_sensitive'],
-    [125, 'unhealthy_sensitive'],
-    [150, 'unhealthy_sensitive'],
-    [151, 'unhealthy'],
-    [175, 'unhealthy'],
-    [200, 'unhealthy'],
-    [201, 'very_unhealthy'],
-    [250, 'very_unhealthy'],
-    [300, 'very_unhealthy'],
-    [301, 'hazardous'],
-    [500, 'hazardous'],
-  ];
 
   it.each(cases)('classifies AQI %i into band %s', (aqi, expectedBand) => {
     expect(classifyAqi(aqi)).toBe(expectedBand);

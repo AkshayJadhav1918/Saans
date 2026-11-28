@@ -1,11 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GeminiProvider } from '../src/ai/gemini';
-import {
-  DISCLOSED_FIELDS,
-  DISCLOSURE_DESCRIPTIONS,
-  buildSanitizedPayload,
-} from '../src/ai/payload';
-import type { DayPlan, HouseholdProfile, RankedAction, Scenario } from '../src/domain/types';
+import { GeminiProvider } from './gemini';
+import { DISCLOSED_FIELDS, DISCLOSURE_DESCRIPTIONS, buildSanitizedPayload } from './payload';
+import type { DayPlan, HouseholdProfile, RankedAction, Scenario } from '../domain/types';
 
 /** Creates a mock ranked action for testing payload sanitation. */
 function createMockAction(id: string, deltaPercent: number): RankedAction {
@@ -72,10 +68,10 @@ function mockGeminiBody(text: string) {
   return { candidates: [{ content: { parts: [{ text }] } }] };
 }
 
-describe('AI Privacy Contracts and Protections', () => {
-  beforeEach(() => vi.restoreAllMocks());
-  afterEach(() => vi.restoreAllMocks());
+beforeEach(() => vi.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 
+describe('AI Payload Sanitization & Disclosure', () => {
   it('buildSanitizedPayload strips PII, caps actions to 5, and rounds PM2.5', () => {
     const actions = [30, 25, 20, 15, 10, 5].map((d, i) => createMockAction(`act${i + 1}`, d));
     const payload = buildSanitizedPayload({
@@ -108,7 +104,9 @@ describe('AI Privacy Contracts and Protections', () => {
       expect(d.descriptionKey.startsWith('ai.disclosure.')).toBe(true);
     }
   });
+});
 
+describe('GeminiProvider Auth & Request Minimization', () => {
   it('GeminiProvider rejects empty API key without invoking network', async () => {
     const spy = vi.fn();
     global.fetch = spy;
@@ -149,7 +147,9 @@ describe('AI Privacy Contracts and Protections', () => {
     expect(capturedBody).not.toContain('Delhi');
     expect(capturedBody).not.toContain('Private Household');
   });
+});
 
+describe('GeminiProvider Output Guardrails', () => {
   it('GeminiProvider rejects ungrounded numbers to prevent hallucinated claims', async () => {
     const payload = createTestPayload(150, [createMockAction('act1', 25)]);
     const badPlan = JSON.stringify({

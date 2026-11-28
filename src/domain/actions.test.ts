@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, listActions } from '../src/domain/actions';
-import { ACTIONS_CATALOG } from '../src/domain/actions.catalog';
-import type { HouseholdProfile } from '../src/domain/types';
-import { defaultScenario, sampleHouseholdProfile as profileWithChild } from './helpers';
+import { applyAction, listActions } from './actions';
+import { ACTIONS_CATALOG } from './actions.catalog';
+import type { HouseholdProfile } from './types';
+import { defaultScenario, sampleHouseholdProfile as profileWithChild } from '../../tests/helpers';
 
-describe('Actions Catalog & Domain Actions', () => {
-  const adultOnlyProfile: HouseholdProfile = {
-    id: 'h2',
-    name: 'Single Professional',
-    city: 'Gurugram',
-    members: [{ id: 'm1', role: 'adult', hasRespiratoryCondition: false }],
-  };
+const adultOnlyProfile: HouseholdProfile = {
+  id: 'h2',
+  name: 'Single Professional',
+  city: 'Gurugram',
+  members: [{ id: 'm1', role: 'adult', hasRespiratoryCondition: false }],
+};
 
+describe('Actions Catalog', () => {
   it('contains between 16 and 20 distinct actions with unique identifiers', () => {
     expect(ACTIONS_CATALOG.length).toBeGreaterThanOrEqual(16);
     expect(ACTIONS_CATALOG.length).toBeLessThanOrEqual(20);
@@ -27,6 +27,18 @@ describe('Actions Catalog & Domain Actions', () => {
     expect(categories.has('community')).toBe(true);
   });
 
+  it('identifies qualitative actions with reasonKey and leaves scenario unchanged', () => {
+    const qualitative = ACTIONS_CATALOG.filter((a) => a.isQualitative);
+    expect(qualitative.length).toBeGreaterThan(0);
+    for (const action of qualitative) {
+      expect(action.reasonKey).toBeDefined();
+      const result = action.apply(defaultScenario);
+      expect(result).toEqual(defaultScenario);
+    }
+  });
+});
+
+describe('Domain Actions', () => {
   it('filters actions correctly based on household profile composition', () => {
     const childActions = listActions(profileWithChild);
     const adultActions = listActions(adultOnlyProfile);
@@ -60,15 +72,5 @@ describe('Actions Catalog & Domain Actions', () => {
   it('returns unmodified scenario when action ID is not recognized', () => {
     const updated = applyAction(defaultScenario, 'non_existent_action');
     expect(updated).toEqual(defaultScenario);
-  });
-
-  it('identifies qualitative actions with reasonKey and leaves scenario unchanged', () => {
-    const qualitative = ACTIONS_CATALOG.filter((a) => a.isQualitative);
-    expect(qualitative.length).toBeGreaterThan(0);
-    for (const action of qualitative) {
-      expect(action.reasonKey).toBeDefined();
-      const result = action.apply(defaultScenario);
-      expect(result).toEqual(defaultScenario);
-    }
   });
 });

@@ -1,49 +1,49 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { GeoLocation } from '../src/data/types';
-import type { HouseholdProfile } from '../src/domain/types';
-import { migrateState } from '../src/state/migrate';
+import type { GeoLocation } from '../data/types';
+import type { HouseholdProfile } from '../domain/types';
+import { migrateState } from './migrate';
 import {
   clearPersistedState,
   getDefaultPersistedState,
   loadPersistedState,
   savePersistedState,
   STORAGE_KEY,
-} from '../src/state/persist';
+} from './persist';
 
-describe('Versioned Persistence Engine (P5-A)', () => {
-  const sampleCity: GeoLocation = {
-    id: 101,
-    name: 'Pune',
-    latitude: 18.5204,
-    longitude: 73.8567,
-    country: 'India',
-    admin1: 'Maharashtra',
-  };
+const sampleCity: GeoLocation = {
+  id: 101,
+  name: 'Pune',
+  latitude: 18.5204,
+  longitude: 73.8567,
+  country: 'India',
+  admin1: 'Maharashtra',
+};
 
-  const sampleProfile: HouseholdProfile = {
-    id: 'h_test_1',
-    name: 'Test Household',
-    city: 'Pune',
-    members: [
-      { id: 'm_1', role: 'adult', hasRespiratoryCondition: false },
-      { id: 'm_2', role: 'elder', hasRespiratoryCondition: true },
-    ],
-  };
+const sampleProfile: HouseholdProfile = {
+  id: 'h_test_1',
+  name: 'Test Household',
+  city: 'Pune',
+  members: [
+    { id: 'm_1', role: 'adult', hasRespiratoryCondition: false },
+    { id: 'm_2', role: 'elder', hasRespiratoryCondition: true },
+  ],
+};
 
-  beforeEach(() => {
-    localStorage.clear();
-  });
+beforeEach(() => {
+  localStorage.clear();
+});
 
-  function assertLocalStorageResetsToDefault(storedPayload: string): void {
-    localStorage.setItem(STORAGE_KEY, storedPayload);
-    const loadRes = loadPersistedState();
-    expect(loadRes.ok).toBe(true);
-    if (loadRes.ok) {
-      expect(loadRes.value).toEqual(getDefaultPersistedState());
-    }
-    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+function assertLocalStorageResetsToDefault(storedPayload: string): void {
+  localStorage.setItem(STORAGE_KEY, storedPayload);
+  const loadRes = loadPersistedState();
+  expect(loadRes.ok).toBe(true);
+  if (loadRes.ok) {
+    expect(loadRes.value).toEqual(getDefaultPersistedState());
   }
+  expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+}
 
+describe('Persistence Engine - Load, Save & Minimization', () => {
   it('loads default state cleanly when storage is empty', () => {
     const res = loadPersistedState();
     expect(res.ok).toBe(true);
@@ -94,7 +94,9 @@ describe('Versioned Persistence Engine (P5-A)', () => {
       expect(raw).not.toContain('currentAqi');
     }
   });
+});
 
+describe('Persistence Engine - Corrupt Data & Migrations', () => {
   it('resets corrupt JSON safely and clears the corrupted storage key', () => {
     assertLocalStorageResetsToDefault('{ invalid json corrupt payload ...');
   });
@@ -145,7 +147,9 @@ describe('Versioned Persistence Engine (P5-A)', () => {
     const future = { version: 99, profile: sampleProfile, language: 'en', selectedCity: null };
     assertLocalStorageResetsToDefault(JSON.stringify(future));
   });
+});
 
+describe('Persistence Engine - Clear, Migrate & Errors', () => {
   it('clears persisted state cleanly when clearPersistedState is called', () => {
     savePersistedState({ profile: sampleProfile, language: 'en', selectedCity: null });
     expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull();

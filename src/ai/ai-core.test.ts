@@ -1,14 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { buildAllowedNumbers, numbersAreGrounded } from '../src/ai/grounding';
-import { validateAndSanitizeQuestion } from '../src/ai/guard';
-import {
-  buildSanitizedPayload,
-  DISCLOSED_FIELDS,
-  DISCLOSURE_DESCRIPTIONS,
-} from '../src/ai/payload';
-import type { SanitizedPayload } from '../src/ai/port';
-import { AiAnswerSchema, AiExplanationSchema } from '../src/ai/schema';
-import type { DayPlan, HouseholdProfile } from '../src/domain/types';
+import { buildAllowedNumbers, numbersAreGrounded } from './grounding';
+import { validateAndSanitizeQuestion } from './guard';
+import { buildSanitizedPayload, DISCLOSED_FIELDS, DISCLOSURE_DESCRIPTIONS } from './payload';
+import type { SanitizedPayload } from './port';
+import { AiAnswerSchema, AiExplanationSchema } from './schema';
+import type { DayPlan, HouseholdProfile } from '../domain/types';
+
+const dummyExp = {
+  dailyDoseUg: 0,
+  averageBreathedPm25: 0,
+  cigaretteEquivalent: 0,
+  memberExposures: [],
+};
+
+const baseAct = {
+  category: 'indoor' as const,
+  effort: 1 as const,
+  costBand: 0 as const,
+  titleKey: 't',
+  descriptionKey: 'd',
+  appliesTo: () => true,
+  apply: <T>(s: T) => s,
+};
 
 describe('ai schemas', () => {
   it('validates AiExplanationSchema and AiAnswerSchema constraints', () => {
@@ -32,22 +45,6 @@ describe('ai schemas', () => {
 });
 
 describe('ai payload and disclosure', () => {
-  const dummyExp = {
-    dailyDoseUg: 0,
-    averageBreathedPm25: 0,
-    cigaretteEquivalent: 0,
-    memberExposures: [],
-  };
-  const baseAct = {
-    category: 'indoor' as const,
-    effort: 1 as const,
-    costBand: 0 as const,
-    titleKey: 't',
-    descriptionKey: 'd',
-    appliesTo: () => true,
-    apply: <T>(s: T) => s,
-  };
-
   it('validates disclosure metadata and sanitizes payload', () => {
     expect(DISCLOSED_FIELDS).toHaveLength(6);
     expect(DISCLOSURE_DESCRIPTIONS).toHaveLength(6);

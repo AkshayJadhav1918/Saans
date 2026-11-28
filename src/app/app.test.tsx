@@ -2,21 +2,21 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
-import { App } from '../src/app/App';
-import { getNextTabIndex } from '../src/app/AppNav';
-import type { NavTabItem } from '../src/app/types';
-import { useAppStore, type AppState } from '../src/state/store';
+import { App } from './App';
+import { getNextTabIndex } from './AppNav';
+import type { NavTabItem } from './types';
+import { useAppStore, type AppState } from '../state/store';
 
-describe('Accessible Application Shell', () => {
-  beforeEach(() => {
-    useAppStore.setState({
-      language: 'en',
-      airData: null,
-      plan: null,
-      aiKey: '',
-    });
+beforeEach(() => {
+  useAppStore.setState({
+    language: 'en',
+    airData: null,
+    plan: null,
+    aiKey: '',
   });
+});
 
+describe('Accessible Application Shell - Landmarks & Language', () => {
   it('renders standard document landmarks', () => {
     render(<App />);
     expect(screen.getByRole('banner')).toBeInTheDocument();
@@ -55,7 +55,9 @@ describe('Accessible Application Shell', () => {
     expect(langBtn.textContent).toContain('हिंदी में देखें');
     expect(document.documentElement.lang).toBe('en');
   });
+});
 
+describe('Accessible Application Shell - Tab Controls & Types', () => {
   it('navigates across feature panels via accessible tab controls', async () => {
     const user = userEvent.setup();
     render(<App />);
@@ -96,7 +98,9 @@ describe('Accessible Application Shell', () => {
     expect(getNextTabIndex(1, 'Tab', 5)).toBeNull();
     expect(getNextTabIndex(0, 'ArrowRight', 0)).toBeNull();
   });
+});
 
+describe('Accessible Application Shell - Roving Tabindex', () => {
   it('navigates all five tabs using WAI-ARIA roving tabindex, arrows, Home, End, Enter, and Space', async () => {
     const user = userEvent.setup();
     render(<App />);

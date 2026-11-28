@@ -1,51 +1,51 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AirQualityData } from '../src/data/types';
-import { buildDayPlan } from '../src/domain/plan';
-import type { Clock } from '../src/domain/ports';
-import type { HouseholdProfile } from '../src/domain/types';
-import { PlanPanel } from '../src/features/plan/PlanPanel';
-import { buildPlanViewModel } from '../src/features/plan/plan.viewmodel';
-import { createDefaultBaselineScenario } from './helpers';
-import { useAppStore } from '../src/state/store';
+import type { AirQualityData } from '../../data/types';
+import { buildDayPlan } from '../../domain/plan';
+import type { Clock } from '../../domain/ports';
+import type { HouseholdProfile } from '../../domain/types';
+import { PlanPanel } from './PlanPanel';
+import { buildPlanViewModel } from './plan.viewmodel';
+import { createDefaultBaselineScenario } from '../../../tests/helpers';
+import { useAppStore } from '../../state/store';
 
-describe('Plan Feature - Viewmodel & PlanPanel UI', () => {
-  const mockClock: Clock = {
-    now: () => 1763539200000,
-    iso: () => '2026-11-19T08:00:00.000Z',
-  };
+const mockClock: Clock = {
+  now: () => 1763539200000,
+  iso: () => '2026-11-19T08:00:00.000Z',
+};
 
-  const mockProfile: HouseholdProfile = {
-    id: 'h_test',
-    name: 'Verma Family',
-    city: 'Delhi',
-    members: [
-      { id: 'm_adult', role: 'adult', hasRespiratoryCondition: false },
-      { id: 'm_child', role: 'child', hasRespiratoryCondition: true },
-    ],
-  };
+const mockProfile: HouseholdProfile = {
+  id: 'h_test',
+  name: 'Verma Family',
+  city: 'Delhi',
+  members: [
+    { id: 'm_adult', role: 'adult', hasRespiratoryCondition: false },
+    { id: 'm_child', role: 'child', hasRespiratoryCondition: true },
+  ],
+};
 
-  const mockAirData: AirQualityData = {
-    currentAqi: 280,
-    currentPm25: 230,
-    hourly: Array.from({ length: 24 }, (_, hour) => ({
-      hour,
-      pm25: hour >= 11 && hour <= 14 ? 70 : 240,
-      aqi: hour >= 11 && hour <= 14 ? 150 : 290,
-    })),
-  };
+const mockAirData: AirQualityData = {
+  currentAqi: 280,
+  currentPm25: 230,
+  hourly: Array.from({ length: 24 }, (_, hour) => ({
+    hour,
+    pm25: hour >= 11 && hour <= 14 ? 70 : 240,
+    aqi: hour >= 11 && hour <= 14 ? 150 : 290,
+  })),
+};
 
-  beforeEach(() => {
-    useAppStore.setState({
-      airData: null,
-      profile: mockProfile,
-      language: 'en',
-      plan: null,
-      isAirLoading: false,
-    });
+beforeEach(() => {
+  useAppStore.setState({
+    airData: null,
+    profile: mockProfile,
+    language: 'en',
+    plan: null,
+    isAirLoading: false,
   });
+});
 
+describe('Plan ViewModel', () => {
   it('buildPlanViewModel correctly maps exposure comparisons, heuristic disclaimer, and action groups', () => {
     const plan = buildDayPlan(
       {
@@ -85,7 +85,9 @@ describe('Plan Feature - Viewmodel & PlanPanel UI', () => {
     expect(firstQuant?.costLabel).toMatch(/Cost: Tier \d/);
     expect(vm.bestWindows.length).toBeGreaterThan(0);
   });
+});
 
+describe('PlanPanel Rendering & Expansion', () => {
   it('renders empty state guide when air quality data is unconfigured', () => {
     render(<PlanPanel clock={mockClock} />);
     expect(
@@ -131,7 +133,9 @@ describe('Plan Feature - Viewmodel & PlanPanel UI', () => {
       expect(firstBtn.getAttribute('aria-expanded')).toBe('false');
     }
   });
+});
 
+describe('PlanPanel Chart, Navigation & Exports', () => {
   it('renders best windows and diurnal chart with accessible data table toggle', async () => {
     useAppStore.setState({ airData: mockAirData });
     render(<PlanPanel clock={mockClock} />);

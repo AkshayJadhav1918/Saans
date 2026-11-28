@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildAllowedNumbers, numbersAreGrounded } from '../src/ai/grounding';
-import type { SanitizedPayload } from '../src/ai/port';
+import { buildAllowedNumbers, numbersAreGrounded } from './grounding';
+import type { SanitizedPayload } from './port';
 
 describe('Numerical Grounding Verification', () => {
   const samplePayload: SanitizedPayload = {

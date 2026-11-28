@@ -1,27 +1,27 @@
 import { render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildAdvisory } from '../src/domain/advisory';
-import { CommunityPanel } from '../src/features/community/CommunityPanel';
+import { buildAdvisory } from '../../domain/advisory';
+import { CommunityPanel } from './CommunityPanel';
 import {
   toBandLabel,
   toCommunityActions,
   toCommunityViewModel,
   toSchoolStatusDisplay,
-} from '../src/features/community/community.viewmodel';
-import { useCommunity } from '../src/features/community/useCommunity';
-import { A11Y_NAMES } from '../src/shared/a11y-names';
-import { useAppStore } from '../src/state/store';
+} from './community.viewmodel';
+import { useCommunity } from './useCommunity';
+import { A11Y_NAMES } from '../../shared/a11y-names';
+import { useAppStore } from '../../state/store';
 
-describe('Community ViewModel & UI Feature', () => {
-  beforeEach(() => {
-    useAppStore.setState({
-      language: 'en',
-      airData: null,
-      selectedCity: null,
-    });
+beforeEach(() => {
+  useAppStore.setState({
+    language: 'en',
+    airData: null,
+    selectedCity: null,
   });
+});
 
+describe('Community ViewModel', () => {
   it('correctly maps school outdoor status display and high-contrast badges', () => {
     const permitted = toSchoolStatusDisplay(true, 'en');
     expect(permitted.isPermitted).toBe(true);
@@ -68,6 +68,28 @@ describe('Community ViewModel & UI Feature', () => {
     expect(vm.actions.length).toBeGreaterThan(0);
   });
 
+  it('toCommunityActions and toCommunityViewModel handle non-key string fallbacks', () => {
+    const actions = toCommunityActions(['custom.untranslated.key'], 'en');
+    expect(actions[0]?.text).toBe('custom.untranslated.key');
+
+    const vm = toCommunityViewModel(
+      {
+        city: 'Agra',
+        aqi: 100,
+        band: 'moderate',
+        headlineKey: 'Custom Headline',
+        adviceKey: 'Custom Advice',
+        schoolOutdoorPermitted: true,
+        communityActions: ['custom.action'],
+      },
+      'en',
+    );
+    expect(vm.headline).toBe('Custom Headline');
+    expect(vm.advice).toBe('Custom Advice');
+  });
+});
+
+describe('CommunityPanel UI', () => {
   it('renders institutional advisory header with city and AQI BandBadge', () => {
     render(<CommunityPanel overrides={{ city: 'Gurugram', aqi: 45 }} />);
     expect(screen.getByText('Gurugram')).toBeDefined();
@@ -116,7 +138,9 @@ describe('Community ViewModel & UI Feature', () => {
     expect(screen.getByText('अस्वस्थ वायु गुणवत्ता का दौर')).toBeDefined();
     expect(screen.getByText('स्कूल खेलकूद और बाहरी प्रार्थना सभा:')).toBeDefined();
   });
+});
 
+describe('useCommunity Hook', () => {
   it('useCommunity resolves fallback branches from store and options', () => {
     const { result: withOpts } = renderHook(() => useCommunity({ city: 'Agra', aqi: 250 }));
     expect(withOpts.current.city).toBe('Agra');
@@ -148,25 +172,5 @@ describe('Community ViewModel & UI Feature', () => {
     const { result: withStore } = renderHook(() => useCommunity());
     expect(withStore.current.city).toBe('Jaipur');
     expect(withStore.current.aqi).toBe(190);
-  });
-
-  it('toCommunityActions and toCommunityViewModel handle non-key string fallbacks', () => {
-    const actions = toCommunityActions(['custom.untranslated.key'], 'en');
-    expect(actions[0]?.text).toBe('custom.untranslated.key');
-
-    const vm = toCommunityViewModel(
-      {
-        city: 'Agra',
-        aqi: 100,
-        band: 'moderate',
-        headlineKey: 'Custom Headline',
-        adviceKey: 'Custom Advice',
-        schoolOutdoorPermitted: true,
-        communityActions: ['custom.action'],
-      },
-      'en',
-    );
-    expect(vm.headline).toBe('Custom Headline');
-    expect(vm.advice).toBe('Custom Advice');
   });
 });
