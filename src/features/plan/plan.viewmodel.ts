@@ -7,7 +7,7 @@ import type {
   RankedAction,
   TimeWindow,
 } from '../../domain/types';
-import { translate, type Language, type TranslationKey } from '../../i18n';
+import { translate, translateDynamic, type Language } from '../../i18n';
 import { formatCategoryLabel, formatRiskBandLabel } from './plan.format';
 import type {
   ActionCategoryGroupViewModel,
@@ -61,12 +61,11 @@ function buildSingleMember(
 ): MemberExposureViewModel {
   const baseRisk = base ? base.riskBand : 'moderate';
   const optRisk = opt ? opt.riskBand : 'low';
-  const roleKey = `household.member.role.${member.role}` as TranslationKey;
 
   return {
     memberId: member.id,
     role: member.role,
-    roleLabel: translate(lang, roleKey),
+    roleLabel: translateDynamic(lang, `household.member.role.${member.role}`),
     hasCondition: member.hasRespiratoryCondition,
     baselineDoseUg: base ? base.dailyDoseUg : 0,
     optimizedDoseUg: opt ? opt.dailyDoseUg : 0,
@@ -107,13 +106,13 @@ export function buildActionGroupViewModels(
         const impactLabel = isQual
           ? translate(lang, 'plan.action.impact_indirect')
           : translate(lang, 'plan.action.impact', { delta: ra.deltaPercent });
-        const whyKey = (ra.action.reasonKey ?? ra.action.descriptionKey) as TranslationKey;
+        const whyKey = ra.action.reasonKey ?? ra.action.descriptionKey;
 
         return {
           id: ra.action.id,
           category: ra.action.category,
-          title: translate(lang, ra.action.titleKey as TranslationKey),
-          description: translate(lang, ra.action.descriptionKey as TranslationKey),
+          title: translateDynamic(lang, ra.action.titleKey),
+          description: translateDynamic(lang, ra.action.descriptionKey),
           effort: ra.action.effort,
           effortLabel: translate(lang, 'plan.action.effort', { effort: ra.action.effort }),
           costBand: ra.action.costBand,
@@ -122,7 +121,7 @@ export function buildActionGroupViewModels(
           deltaDoseUg: ra.deltaDoseUg,
           deltaPercent: ra.deltaPercent,
           impactLabel,
-          whyReason: translate(lang, whyKey),
+          whyReason: translateDynamic(lang, whyKey),
         };
       });
 
@@ -149,7 +148,7 @@ export function buildBestWindowViewModels(
     }),
     averagePm25: w.averagePm25,
     avgFormatted: translate(lang, 'plan.windows.avg', { avg: w.averagePm25 }),
-    label: translate(lang, w.labelKey as TranslationKey),
+    label: translateDynamic(lang, w.labelKey),
   }));
 }
 

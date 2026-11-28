@@ -1,6 +1,5 @@
 import { test, expect, MOCK_AIR_QUALITY_RESPONSE } from './fixtures';
-import { buildDayPlan } from '../src/domain/plan';
-import { createDefaultBaselineScenario } from '../src/features/plan/usePlan';
+import { buildBaselineScenario, buildDayPlan } from '../src/domain/plan';
 import { createSystemClock } from '../src/domain/ports';
 import { A11Y_NAMES } from '../src/shared/a11y-names';
 import type { HourlySeries, HouseholdProfile } from '../src/domain/types';
@@ -38,7 +37,7 @@ export function computeExpectedPlan(): {
     {
       hourly,
       profile,
-      baselineScenario: createDefaultBaselineScenario(),
+      baselineScenario: buildBaselineScenario(profile),
     },
     createSystemClock(),
   );

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { DEFAULT_COMMUTE_MODE } from '../../config/schedule-constants';
 import { err, ok, type Result } from '../../domain/result';
 import { validateHouseholdProfile } from '../../domain/household';
 import { createCounterIdGen, type IdGen } from '../../domain/ports';
@@ -116,7 +117,7 @@ function useDraftProfile(storeProfile: HouseholdProfile) {
   const [name, setName] = useState<string>(storeProfile.name);
   const [members, setMembers] = useState<readonly HouseholdMember[]>(storeProfile.members);
   const [commuteMode, setCommuteMode] = useState<CommuteMode>(
-    storeProfile.commuteMode ?? 'commute_two_wheeler',
+    storeProfile.commuteMode ?? DEFAULT_COMMUTE_MODE,
   );
   const [hasAirPurifier, setHasAirPurifier] = useState<boolean>(
     Boolean(storeProfile.hasAirPurifier),
@@ -125,7 +126,7 @@ function useDraftProfile(storeProfile: HouseholdProfile) {
   const sync = () => {
     setName(storeProfile.name);
     setMembers(storeProfile.members);
-    setCommuteMode(storeProfile.commuteMode ?? 'commute_two_wheeler');
+    setCommuteMode(storeProfile.commuteMode ?? DEFAULT_COMMUTE_MODE);
     setHasAirPurifier(Boolean(storeProfile.hasAirPurifier));
   };
 

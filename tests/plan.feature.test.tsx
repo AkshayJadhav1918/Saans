@@ -7,7 +7,7 @@ import type { Clock } from '../src/domain/ports';
 import type { HouseholdProfile } from '../src/domain/types';
 import { PlanPanel } from '../src/features/plan/PlanPanel';
 import { buildPlanViewModel } from '../src/features/plan/plan.viewmodel';
-import { createDefaultBaselineScenario } from '../src/features/plan/usePlan';
+import { createDefaultBaselineScenario } from './helpers';
 import { useAppStore } from '../src/state/store';
 
 describe('Plan Feature - Viewmodel & PlanPanel UI', () => {
@@ -178,5 +178,10 @@ describe('Plan Feature - Viewmodel & PlanPanel UI', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Copy Summary Text' }));
     expect(writeText).toHaveBeenCalled();
+
+    const printSpy = vi.fn();
+    window.print = printSpy;
+    await userEvent.click(screen.getByRole('button', { name: 'Print / Save PDF' }));
+    expect(printSpy).toHaveBeenCalled();
   });
 });

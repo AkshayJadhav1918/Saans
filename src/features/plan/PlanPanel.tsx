@@ -81,10 +81,10 @@ function PlanExportBar({ plan, clock }: ExportBarProps): JSX.Element {
 
 /** Primary accessible plan panel presenting the personalized exposure budget, mitigations, and optimal windows. */
 export function PlanPanel({ clock, onNavigateTab }: PlanPanelProps = {}): JSX.Element {
-  const { viewModel, hasData, isLoading, isActionExpanded, toggleActionExpanded } = usePlan(clock);
+  const { plan, viewModel, hasData, isLoading, isActionExpanded, toggleActionExpanded } =
+    usePlan(clock);
   const language = useAppStore((s) => s.language);
   const airData = useAppStore((s) => s.airData);
-  const plan = useAppStore((s) => s.plan);
 
   const title = translate(language, 'plan.title');
   const subtitle = translate(language, 'plan.subtitle');

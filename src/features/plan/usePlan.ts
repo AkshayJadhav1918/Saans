@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AirQualityData } from '../../data/types';
 import { buildBaselineScenario, buildDayPlan } from '../../domain/plan';
 import { createSystemClock, type Clock } from '../../domain/ports';
-import type { DayPlan, HouseholdProfile, Scenario } from '../../domain/types';
+import type { DayPlan, HouseholdProfile } from '../../domain/types';
 import { useAppStore } from '../../state/store';
 import type { PlanViewModel } from './plan.types';
 import { buildPlanViewModel } from './plan.viewmodel';
@@ -15,18 +15,6 @@ export interface UsePlanReturn {
   readonly expandedActionIds: ReadonlySet<string>;
   readonly toggleActionExpanded: (actionId: string) => void;
   readonly isActionExpanded: (actionId: string) => boolean;
-}
-
-/** Generates a default 24-hour diurnal routine baseline scenario for exposure calculation. */
-export function createDefaultBaselineScenario(): Scenario {
-  return buildBaselineScenario({
-    id: 'h_default',
-    name: 'Our Family',
-    city: 'Delhi',
-    members: [],
-    commuteMode: 'commute_two_wheeler',
-    hasAirPurifier: false,
-  });
 }
 
 function computeDayPlan(
@@ -49,7 +37,6 @@ export function usePlan(clock: Clock = DEFAULT_CLOCK): UsePlanReturn {
   const airData = useAppStore((s) => s.airData);
   const profile = useAppStore((s) => s.profile);
   const language = useAppStore((s) => s.language);
-  const plan = useAppStore((s) => s.plan);
   const setPlan = useAppStore((s) => s.setPlan);
   const isLoading = useAppStore((s) => s.isAirLoading);
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
@@ -62,14 +49,14 @@ export function usePlan(clock: Clock = DEFAULT_CLOCK): UsePlanReturn {
     [hasData, airData, profile, clock],
   );
 
+  // Sync derived plan to store because Ask payload building reads store.plan across features.
   useEffect(() => {
     setPlan(computedPlan);
   }, [computedPlan, setPlan]);
 
-  const activePlan = computedPlan ?? plan;
   const viewModel = useMemo(
-    () => (activePlan ? buildPlanViewModel(activePlan, profile, language) : null),
-    [activePlan, profile, language],
+    () => (computedPlan ? buildPlanViewModel(computedPlan, profile, language) : null),
+    [computedPlan, profile, language],
   );
 
   const toggleActionExpanded = useCallback((actionId: string) => {
@@ -81,13 +68,15 @@ export function usePlan(clock: Clock = DEFAULT_CLOCK): UsePlanReturn {
     });
   }, []);
 
+  const isActionExpanded = useCallback((id: string) => expandedIds.has(id), [expandedIds]);
+
   return {
-    plan: activePlan,
+    plan: computedPlan,
     viewModel,
     hasData,
     isLoading,
     expandedActionIds: expandedIds,
     toggleActionExpanded,
-    isActionExpanded: useCallback((id: string) => expandedIds.has(id), [expandedIds]),
+    isActionExpanded,
   };
 }

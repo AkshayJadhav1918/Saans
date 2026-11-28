@@ -1,3 +1,4 @@
+import { buildBaselineScenario } from '../src/domain/plan';
 import type { Clock, IdGen } from '../src/domain/ports';
 import type { HourlySeries, HouseholdProfile, Scenario } from '../src/domain/types';
 
@@ -60,3 +61,15 @@ export function createDefaultScenario(): Scenario {
  * Shared baseline 24-hour activity scenario fixture.
  */
 export const defaultScenario: Scenario = createDefaultScenario();
+
+/** Generates a default 24-hour diurnal routine baseline scenario for exposure calculation. */
+export function createDefaultBaselineScenario(): Scenario {
+  return buildBaselineScenario({
+    id: 'h_default',
+    name: 'Our Family',
+    city: 'Delhi',
+    members: [],
+    commuteMode: 'commute_two_wheeler',
+    hasAirPurifier: false,
+  });
+}
