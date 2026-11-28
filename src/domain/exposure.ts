@@ -7,6 +7,7 @@ import {
   CIGARETTE_EQUIVALENT_PM25_DIVISOR,
   PULMONARY_SENSITIVITY_WEIGHT,
 } from '../config/exposure-constants';
+import { roundOneDecimal } from './format';
 import type {
   ExposureInput,
   ExposureResult,
@@ -68,8 +69,8 @@ export function computeExposure(input: ExposureInput): ExposureResult {
     }
 
     const roundedDose = Math.round(memberDoseUg);
-    const avgBreathed = Math.round((roundedDose / totalVolume) * 10) / 10;
-    const cigEq = Math.round((avgBreathed / CIGARETTE_EQUIVALENT_PM25_DIVISOR) * 10) / 10;
+    const avgBreathed = roundOneDecimal(roundedDose / totalVolume);
+    const cigEq = roundOneDecimal(avgBreathed / CIGARETTE_EQUIVALENT_PM25_DIVISOR);
     const riskBand = evaluateRiskBand(roundedDose, member);
 
     memberResults.push({
@@ -86,9 +87,8 @@ export function computeExposure(input: ExposureInput): ExposureResult {
 
   const memberCount = Math.max(1, memberResults.length);
   const householdDose = Math.round(totalDoseSum / memberCount);
-  const householdAvgBreathed = Math.round((totalBreathedSum / memberCount) * 10) / 10;
-  const householdCigEq =
-    Math.round((householdAvgBreathed / CIGARETTE_EQUIVALENT_PM25_DIVISOR) * 10) / 10;
+  const householdAvgBreathed = roundOneDecimal(totalBreathedSum / memberCount);
+  const householdCigEq = roundOneDecimal(householdAvgBreathed / CIGARETTE_EQUIVALENT_PM25_DIVISOR);
 
   return {
     dailyDoseUg: householdDose,

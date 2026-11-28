@@ -1,3 +1,14 @@
+import {
+  BASELINE_ASSUMED_BIOMASS_BURNING,
+  COMMUTE_HOURS,
+  DEFAULT_BEST_WINDOWS_COUNT,
+  DEFAULT_COMMUTE_MODE,
+  HOURS_PER_DAY,
+  MAX_PLAN_STACKED_ACTIONS,
+  OUTDOOR_ACTIVITY_HOURS,
+  WORK_SCHOOL_END_HOUR,
+  WORK_SCHOOL_START_HOUR,
+} from '../config/schedule-constants';
 import type { Clock } from './ports';
 import { listActions } from './actions';
 import { computeExposure } from './exposure';
@@ -13,18 +24,18 @@ import type {
 } from './types';
 
 function resolveBaseHourEnvironment(hour: number, commute: CommuteMode): MicroEnvironment {
-  if (hour === 6 || hour === 7 || hour === 17) return 'outdoor';
-  if (hour === 8 || hour === 9 || hour === 18) return commute;
-  if (hour >= 10 && hour <= 16) return 'indoor_work_school';
+  if (OUTDOOR_ACTIVITY_HOURS.includes(hour)) return 'outdoor';
+  if (COMMUTE_HOURS.includes(hour)) return commute;
+  if (hour >= WORK_SCHOOL_START_HOUR && hour <= WORK_SCHOOL_END_HOUR) return 'indoor_work_school';
   return 'indoor_home';
 }
 
 /** Maps a household profile to a deterministic 24-hour baseline exposure scenario. */
 export function buildBaselineScenario(profile: HouseholdProfile): Scenario {
-  const commute: CommuteMode = profile.commuteMode ?? 'commute_two_wheeler';
+  const commute: CommuteMode = profile.commuteMode ?? DEFAULT_COMMUTE_MODE;
   const hasPurifier = Boolean(profile.hasAirPurifier);
   return {
-    hours: Array.from({ length: 24 }, (_, hour) => {
+    hours: Array.from({ length: HOURS_PER_DAY }, (_, hour) => {
       const environment = resolveBaseHourEnvironment(hour, commute);
       return {
         hour,
@@ -34,7 +45,7 @@ export function buildBaselineScenario(profile: HouseholdProfile): Scenario {
         windowsSealed: false,
         cookingVentilated: false,
         dampMopping: false,
-        biomassBurning: true,
+        biomassBurning: BASELINE_ASSUMED_BIOMASS_BURNING,
       };
     }),
   };
@@ -112,7 +123,9 @@ export function buildDayPlan(input: PlanInput, clock: Clock): DayPlan {
 
   // Apply top non-conflicting quantitative actions to build optimized scenario
   let currentScenario: Scenario = input.baselineScenario;
-  const topEffectiveActions = rankedActions.filter((r) => r.deltaDoseUg > 0).slice(0, 4);
+  const topEffectiveActions = rankedActions
+    .filter((r) => r.deltaDoseUg > 0)
+    .slice(0, MAX_PLAN_STACKED_ACTIONS);
 
   for (const item of topEffectiveActions) {
     currentScenario = item.action.apply(currentScenario);
@@ -124,7 +137,7 @@ export function buildDayPlan(input: PlanInput, clock: Clock): DayPlan {
     scenario: currentScenario,
   });
 
-  const optimalWindows = bestWindows(input.hourly, 'exercise', 2);
+  const optimalWindows = bestWindows(input.hourly, 'exercise', DEFAULT_BEST_WINDOWS_COUNT);
 
   return {
     baselineExposure,
