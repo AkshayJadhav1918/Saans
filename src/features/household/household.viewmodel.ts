@@ -10,7 +10,7 @@ import type {
   HouseholdProfile,
   MemberRole,
 } from '../../domain/types';
-import { translate, type Language, type TranslationKey } from '../../i18n';
+import { translateDynamic, type Language, type TranslationKey } from '../../i18n';
 
 export type { CommuteMode };
 
@@ -115,7 +115,7 @@ export function assessHouseholdSensitivity(
 
 /** Maps domain validation error keys into user-friendly localized error messages. */
 export function mapValidationError(errorKey: string, lang: Language): string {
-  return translate(lang, errorKey as TranslationKey);
+  return translateDynamic(lang, errorKey);
 }
 
 /** Validates household profile inputs before persisting to the application store. */

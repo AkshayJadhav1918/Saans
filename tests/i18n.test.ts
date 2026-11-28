@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { en, type TranslationKey } from '../src/i18n/en';
+import { en } from '../src/i18n/en';
 import { hi } from '../src/i18n/hi';
-import { translate } from '../src/i18n/index';
+import { isTranslationKey, translate, translateDynamic } from '../src/i18n/index';
 import { MESSAGE_KEYS, type FeatureKeyGroup } from '../src/i18n/keys';
 import { useAppStore } from '../src/state/store';
 
@@ -11,8 +11,8 @@ describe('i18n Localization Engine', () => {
     expect(MESSAGE_KEYS[group]).toBeDefined();
   });
   it('enforces complete key parity between English and Hindi dictionaries', () => {
-    const enKeys = Object.keys(en) as TranslationKey[];
-    const hiKeys = Object.keys(hi) as TranslationKey[];
+    const enKeys = Object.keys(en);
+    const hiKeys = Object.keys(hi);
 
     expect(enKeys.sort()).toEqual(hiKeys.sort());
   });
@@ -52,11 +52,27 @@ describe('i18n Localization Engine', () => {
     const textHi = translate('hi', 'aqi.band.good');
     expect(textHi).toContain('अच्छा');
 
-    const fallbackLang = translate('fr' as any, 'aqi.band.good');
+    const untypedTranslate = (...args: [string, string]): string =>
+      String(Reflect.apply(translate, undefined, args));
+
+    const fallbackLang = untypedTranslate('fr', 'aqi.band.good');
     expect(fallbackLang).toBe('Good');
 
-    const fallbackKey = translate('en', 'missing.key' as any);
+    const fallbackKey = untypedTranslate('en', 'missing.key');
     expect(fallbackKey).toBe('missing.key');
+  });
+
+  it('validates translation keys and resolves dynamic keys safely', () => {
+    expect(isTranslationKey('aqi.band.good')).toBe(true);
+    expect(isTranslationKey('missing.key')).toBe(false);
+    expect(isTranslationKey('toString')).toBe(false);
+
+    expect(translateDynamic('en', 'aqi.band.good')).toBe('Good');
+    expect(translateDynamic('hi', 'aqi.band.good')).toContain('अच्छा');
+    expect(translateDynamic('en', 'plan.windows.hours', { start: 14, end: 16 })).toBe(
+      '14:00 - 16:00',
+    );
+    expect(translateDynamic('en', 'missing.key')).toBe('missing.key');
   });
 });
 

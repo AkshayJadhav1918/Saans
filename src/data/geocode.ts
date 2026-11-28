@@ -28,7 +28,7 @@ export async function searchCities(query: string): Promise<Result<readonly GeoLo
   }
 
   const url = `${GEOCODING_BASE_URL}?name=${encodeURIComponent(trimmed)}&count=5&language=en`;
-  const res = await fetchJson<unknown>(url);
+  const res = await fetchJson(url);
 
   if (!res.ok) {
     return err(res.error);

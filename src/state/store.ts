@@ -1,23 +1,11 @@
 import { create } from 'zustand';
 import { PRESET_CITIES } from '../data/cities';
-import type { HouseholdProfile } from '../domain/types';
+import { DEFAULT_MIGRATION_PROFILE } from './migrate';
 import type { AppStoreState } from './types';
 
 export type AppState = AppStoreState;
 
 const defaultCity = PRESET_CITIES[0] ?? null;
-
-const defaultProfile: HouseholdProfile = {
-  id: 'h_default',
-  name: 'Our Family',
-  city: 'Delhi',
-  members: [
-    { id: 'm_adult_1', role: 'adult', hasRespiratoryCondition: false },
-    { id: 'm_child_1', role: 'child', hasRespiratoryCondition: false },
-  ],
-  commuteMode: 'commute_two_wheeler',
-  hasAirPurifier: false,
-};
 
 /** Global reactive Zustand store managing application slices and in-memory session states. */
 export const useAppStore = create<AppStoreState>((set) => ({
@@ -39,7 +27,7 @@ export const useAppStore = create<AppStoreState>((set) => ({
   setAirLoading: (isAirLoading) => set({ isAirLoading }),
   setAirError: (airError) => set({ airError, isAirLoading: false }),
 
-  profile: defaultProfile,
+  profile: DEFAULT_MIGRATION_PROFILE,
   setProfile: (profile) => set({ profile }),
 
   plan: null,

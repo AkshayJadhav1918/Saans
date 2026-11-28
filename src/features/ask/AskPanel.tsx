@@ -1,4 +1,4 @@
-import { translate } from '../../i18n';
+import { translate, translateDynamic } from '../../i18n';
 import { Section } from '../../shared';
 import { useAppStore } from '../../state/store';
 import { AskAnswerCard } from './AskAnswerCard';
@@ -36,7 +36,7 @@ export function AskPanel({ className = '' }: AskPanelProps): JSX.Element {
   const examples = getExampleQuestions(language);
   const modeLabel = getProviderModeLabel(apiKey, language);
   const counterText = formatCharacterCount(charCount, language);
-  const errorMessage = error ? translate(language, error) : undefined;
+  const errorMessage = error ? translateDynamic(language, error) : undefined;
 
   return (
     <Section

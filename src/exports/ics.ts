@@ -1,6 +1,5 @@
 import type { TimeWindow } from '../domain/types';
-import type { TranslationKey } from '../i18n';
-import { translate } from '../i18n';
+import { translateDynamic } from '../i18n';
 import type { GeneratedExport, IcsCalendarOptions, IcsEventInput } from './types';
 
 /** Escapes reserved characters for RFC 5545 iCalendar TEXT property values. */
@@ -88,7 +87,7 @@ function buildWindowEvent(
     averagePm25: 45,
     labelKey: 'window.exercise.optimal',
   };
-  const label = translate(opts.language, win.labelKey as TranslationKey);
+  const label = translateDynamic(opts.language, win.labelKey);
   const summary = opts.language === 'hi' ? `${label} (साँस)` : `${label} - Saans`;
   const description =
     opts.language === 'hi'

@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from 'react';
 import { validateAndSanitizeQuestion } from '../../ai/guard';
 import type { AiAnswer } from '../../ai/port';
 import { createCounterIdGen, createSystemClock, type Clock, type IdGen } from '../../domain/ports';
-import type { TranslationKey } from '../../i18n';
 import { useAppStore } from '../../state/store';
 import { createAskActions, executeAndBuildHistory, type QueryHistoryItem } from './ask.helpers';
 import { getProviderMode, isCharacterLimitExceeded, type ProviderMode } from './ask.viewmodel';
@@ -19,7 +18,7 @@ export interface UseAskResult {
   readonly answer: AiAnswer | null;
   readonly history: readonly QueryHistoryItem[];
   readonly isLoading: boolean;
-  readonly error: TranslationKey | null;
+  readonly error: string | null;
   readonly isFallback: boolean;
   readonly charCount: number;
   readonly isOverLimit: boolean;
@@ -44,7 +43,7 @@ export function useAsk(options: UseAskOptions = {}): UseAskResult {
   const [answer, setAnswer] = useState<AiAnswer | null>(null);
   const [history, setHistory] = useState<readonly QueryHistoryItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<TranslationKey | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [isFallback, setIsFallback] = useState(false);
   const { language, airData, profile, plan, aiKey, setAiKey, clearAiKey } = useAppStore();
   const mode = useMemo(() => getProviderMode(aiKey), [aiKey]);
@@ -58,7 +57,7 @@ export function useAsk(options: UseAskOptions = {}): UseAskResult {
     async (override?: string): Promise<void> => {
       const v = validateAndSanitizeQuestion(override ?? question);
       if (!v.ok) {
-        setError(v.error as TranslationKey);
+        setError(v.error);
         return;
       }
       setIsLoading(true);

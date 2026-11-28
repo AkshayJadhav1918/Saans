@@ -8,19 +8,14 @@ import type { Clock } from '../src/domain/ports';
 
 describe('Data Adapters & HTTP Engine', () => {
   let mockTime = 100000;
-  const mockClock: Clock = {
-    now: () => mockTime,
-    iso: () => new Date(mockTime).toISOString(),
-  };
+  const mockClock: Clock = { now: () => mockTime, iso: () => new Date(mockTime).toISOString() };
 
   beforeEach(() => {
     mockTime = 100000;
     vi.restoreAllMocks();
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
+  afterEach(() => vi.restoreAllMocks());
 
   it('fetchJson handles successful responses', async () => {
     global.fetch = vi.fn().mockResolvedValue({
@@ -29,9 +24,8 @@ describe('Data Adapters & HTTP Engine', () => {
       json: async () => ({ status: 'ok' }),
     });
 
-    const res = await fetchJson<{ status: string }>('https://example.com/api');
-    expect(res.ok).toBe(true);
-    if (res.ok) expect(res.value.status).toBe('ok');
+    const res = await fetchJson('https://example.com/api');
+    expect(res).toEqual({ ok: true, value: { status: 'ok' } });
   });
 
   it('fetchJson handles HTTP error status codes safely without throwing', async () => {
@@ -162,14 +156,24 @@ describe('Data Adapters & HTTP Engine', () => {
     expect(CACHE_TTL_MS).toBe(30 * 60 * 1000);
     const cache = new SessionCache<string>(mockClock);
     cache.set('test_key', 'hello', 1000);
-
     expect(cache.get('test_key')).toBe('hello');
     mockTime += 1500; // Fast-forward past TTL
     expect(cache.get('test_key')).toBeNull();
-
     cache.set('test_key2', 'world', 5000);
     cache.clear();
     expect(cache.get('test_key2')).toBeNull();
+  });
+
+  it('SessionCache restores valid sessionStorage entries with a runtime type guard', () => {
+    window.sessionStorage.clear();
+    const writer = new SessionCache<string>(mockClock);
+    writer.set('persisted', 'cached-value', 5000);
+    const reader = new SessionCache<string>(mockClock, (v): v is string => typeof v === 'string');
+    expect(reader.get('persisted')).toBe('cached-value');
+    const bad = JSON.stringify({ expiresAt: mockTime + 5000, data: 123 });
+    window.sessionStorage.setItem('saans.cache.bad_type', bad);
+    expect(reader.get('bad_type')).toBeNull();
+    expect(window.sessionStorage.getItem('saans.cache.bad_type')).toBeNull();
   });
 
   it('PRESET_CITIES contains 8 verified Indian cities with coordinates', () => {

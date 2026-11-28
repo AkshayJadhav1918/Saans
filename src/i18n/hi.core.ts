@@ -1,6 +1,6 @@
-import type { TranslationKey } from './en';
+import type { enCore } from './en.core';
 
-export const hiCore: Partial<Record<TranslationKey, string>> = {
+export const hiCore: Record<keyof typeof enCore, string> = {
   // Navigation & Shell
   'app.title': 'साँस',
   'app.subtitle': 'शीतकालीन धुंध और वायु प्रदूषण से परिवारों की सुरक्षा',

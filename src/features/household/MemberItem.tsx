@@ -1,7 +1,18 @@
 import type { HouseholdMember, MemberRole } from '../../domain/types';
-import { translate, type Language } from '../../i18n';
+import { translate, type Language, type TranslationKey } from '../../i18n';
 import { Button, Card, Select, Toggle } from '../../shared';
 import { COMMUTE_OPTIONS, MEMBER_ROLE_OPTIONS, type CommuteMode } from './household.viewmodel';
+
+function renderSelectOptions<T extends string>(
+  options: readonly { readonly value: T; readonly labelKey: TranslationKey }[],
+  language: Language,
+): JSX.Element[] {
+  return options.map((opt) => (
+    <option key={opt.value} value={opt.value}>
+      {translate(language, opt.labelKey)}
+    </option>
+  ));
+}
 
 export interface MemberItemProps {
   readonly member: HouseholdMember;
@@ -40,13 +51,12 @@ export function MemberItem({
         id={`member-role-${member.id}`}
         label={`Role (${memberLabel})`}
         value={member.role}
-        onChange={(e) => onRoleChange(member.id, e.target.value as MemberRole)}
+        onChange={(e) => {
+          const selected = MEMBER_ROLE_OPTIONS.find((opt) => opt.value === e.target.value);
+          if (selected) onRoleChange(member.id, selected.value);
+        }}
       >
-        {MEMBER_ROLE_OPTIONS.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {translate(language, opt.labelKey)}
-          </option>
-        ))}
+        {renderSelectOptions(MEMBER_ROLE_OPTIONS, language)}
       </Select>
       <Toggle
         id={`member-respiratory-${member.id}`}
@@ -128,13 +138,12 @@ export function CommutePurifierCard({
         id="household-commute"
         label={translate(language, 'household.commute.label')}
         value={commuteMode}
-        onChange={(e) => onCommuteChange(e.target.value as CommuteMode)}
+        onChange={(e) => {
+          const selected = COMMUTE_OPTIONS.find((opt) => opt.value === e.target.value);
+          if (selected) onCommuteChange(selected.value);
+        }}
       >
-        {COMMUTE_OPTIONS.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {translate(language, opt.labelKey)}
-          </option>
-        ))}
+        {renderSelectOptions(COMMUTE_OPTIONS, language)}
       </Select>
       <Toggle
         id="household-air-purifier"

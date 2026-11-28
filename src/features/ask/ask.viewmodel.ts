@@ -4,7 +4,7 @@ import type { AirQualityData } from '../../data/types';
 import { getAqiResult } from '../../domain/aqi';
 import type { DayPlan, HouseholdProfile } from '../../domain/types';
 import type { Language, TranslationKey } from '../../i18n';
-import { translate } from '../../i18n';
+import { translate, translateDynamic } from '../../i18n';
 
 export const MAX_QUESTION_LENGTH = 280;
 
@@ -58,14 +58,11 @@ export function getExampleQuestions(lang: Language): readonly string[] {
 
 /** Generates the list of localized data disclosures from system allowlist metadata. */
 export function getDisclosureList(lang: Language): readonly DisclosureItem[] {
-  return DISCLOSURE_DESCRIPTIONS.map((item) => {
-    const key = item.descriptionKey as TranslationKey;
-    return {
-      field: item.field,
-      descriptionKey: item.descriptionKey,
-      description: translate(lang, key),
-    };
-  });
+  return DISCLOSURE_DESCRIPTIONS.map((item) => ({
+    field: item.field,
+    descriptionKey: item.descriptionKey,
+    description: translateDynamic(lang, item.descriptionKey),
+  }));
 }
 
 /** Builds sanitized privacy payload from store state with safe fallbacks. */

@@ -182,4 +182,10 @@ describe('Household Feature', () => {
     expect(commute.value).toBe('commute_car');
     expect(role.value).toBe('child');
   });
+
+  it('clears stored household data when Clear Stored Data is clicked', () => {
+    render(<HouseholdPanel />);
+    fireEvent.click(screen.getByRole('button', { name: /clear stored data/i }));
+    expect(screen.getByText(/all local data successfully cleared/i)).toBeInTheDocument();
+  });
 });

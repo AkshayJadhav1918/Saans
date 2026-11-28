@@ -7,8 +7,8 @@ function isAbortError(error: unknown): boolean {
   if (error instanceof Error && error.name === 'AbortError') {
     return true;
   }
-  if (typeof error === 'object' && error !== null && 'name' in error) {
-    return (error as { name: string }).name === 'AbortError';
+  if (typeof error === 'object' && error !== null) {
+    return 'name' in error && error.name === 'AbortError';
   }
   return false;
 }
@@ -22,11 +22,11 @@ function isResponseSizeValid(headers: Headers): boolean {
 }
 
 /** Executes a resilient HTTP fetch request returning a safe typed Result. */
-export async function fetchJson<T>(
+export async function fetchJson(
   url: string,
   init?: RequestInit,
   timeoutMs = DEFAULT_TIMEOUT_MS,
-): Promise<Result<T, string>> {
+): Promise<Result<unknown, string>> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -44,7 +44,7 @@ export async function fetchJson<T>(
       return err('http.error.response_too_large');
     }
 
-    const data = (await response.json()) as T;
+    const data: unknown = await response.json();
     return ok(data);
   } catch (error) {
     if (isAbortError(error)) {

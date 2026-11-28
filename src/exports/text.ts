@@ -1,6 +1,6 @@
 import type { DayPlan, HouseholdProfile, RankedAction, TimeWindow } from '../domain/types';
-import type { Language, TranslationKey } from '../i18n';
-import { translate } from '../i18n';
+import type { Language } from '../i18n';
+import { translate, translateDynamic } from '../i18n';
 import type { GeneratedExport, TextPlanOptions } from './types';
 
 function formatHeader(lang: Language, cityName?: string): string[] {
@@ -64,7 +64,7 @@ function formatWindows(lang: Language, windows: readonly TimeWindow[]): string[]
   if (windows.length === 0) return [];
   const lines: string[] = ['', `--- ${translate(lang, 'plan.windows.title')} ---`];
   for (const w of windows) {
-    const label = translate(lang, w.labelKey as TranslationKey);
+    const label = translateDynamic(lang, w.labelKey);
     lines.push(
       `* ${w.startHour}:00 - ${w.endHour}:00 | Avg PM2.5: ${w.averagePm25} ug/m3 | ${label}`,
     );
@@ -76,11 +76,11 @@ function formatActions(lang: Language, actions: readonly RankedAction[]): string
   if (actions.length === 0) return [];
   const lines: string[] = ['', `--- ${translate(lang, 'plan.actions.title')} ---`];
   for (const item of actions.slice(0, 5)) {
-    const title = translate(lang, item.action.titleKey as TranslationKey);
+    const title = translateDynamic(lang, item.action.titleKey);
     const impact =
       item.deltaDoseUg > 0 ? `-${item.deltaPercent}% (${item.deltaDoseUg} ug)` : 'Qualitative';
     lines.push(`* ${title} [${impact}]`);
-    const desc = translate(lang, item.action.descriptionKey as TranslationKey);
+    const desc = translateDynamic(lang, item.action.descriptionKey);
     lines.push(`  ${desc}`);
   }
   return lines;

@@ -1,6 +1,6 @@
 import type { AiAnswer } from '../../ai/port';
-import type { Language, TranslationKey } from '../../i18n';
-import { translate } from '../../i18n';
+import type { Language } from '../../i18n';
+import { translate, translateDynamic } from '../../i18n';
 import { Card, Notice } from '../../shared';
 
 export interface AskAnswerCardProps {
@@ -11,10 +11,9 @@ export interface AskAnswerCardProps {
 
 /** Renders the AI answer card with suggested action chip and fallback warning notice. */
 export function AskAnswerCard({ answer, isFallback, language }: AskAnswerCardProps): JSX.Element {
-  const actionKey = answer.suggestedActionId
-    ? (`action.${answer.suggestedActionId}.title` as TranslationKey)
+  const actionTitle = answer.suggestedActionId
+    ? translateDynamic(language, `action.${answer.suggestedActionId}.title`)
     : undefined;
-  const actionTitle = actionKey ? translate(language, actionKey) : undefined;
 
   return (
     <Card className="mt-4 border-l-4 border-teal flex flex-col gap-3">

@@ -1,6 +1,6 @@
-import type { TranslationKey } from './en';
+import type { enAdvisory } from './en.advisory';
 
-export const hiAdvisory: Partial<Record<TranslationKey, string>> = {
+export const hiAdvisory: Record<keyof typeof enAdvisory, string> = {
   // Community Advisory Panel
   'community.title': 'सामुदायिक एवं संस्थागत सलाह',
   'community.subtitle': 'आरडब्ल्यूए (RWA), स्कूलों और संस्थानों के लिए आवश्यक दिशानिर्देश',

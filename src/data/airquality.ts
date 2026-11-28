@@ -64,7 +64,7 @@ export async function fetchAirQuality(
   longitude: number,
 ): Promise<Result<AirQualityData, string>> {
   const url = `${AIR_QUALITY_BASE_URL}?latitude=${latitude}&longitude=${longitude}&current=us_aqi,pm2_5,pm10&hourly=pm2_5,us_aqi&forecast_days=2&timezone=auto`;
-  const res = await fetchJson<unknown>(url);
+  const res = await fetchJson(url);
 
   if (!res.ok) {
     return err(res.error);

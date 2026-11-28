@@ -31,7 +31,11 @@ function parseRecordInput(raw: unknown): Record<string, unknown> | null {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     return null;
   }
-  return raw as Record<string, unknown>;
+  const result: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    result[k] = v;
+  }
+  return result;
 }
 
 /** Migrates legacy unversioned stored payload to version 1 schema structure. */
