@@ -1,3 +1,4 @@
+import type { z } from 'zod';
 import {
   AI_RETRY_DELAY_MS,
   AI_TEMPERATURE,
@@ -16,16 +17,11 @@ import type {
   AiProvider,
   AnswerQuestionInput,
   ExplainPlanInput,
+  SanitizedPayload,
 } from './port';
-import { AiAnswerSchema, AiExplanationSchema } from './schema';
+import { AiAnswerSchema, AiExplanationSchema, GeminiResponseSchema } from './schema';
 
-interface GeminiResponse {
-  readonly candidates?: readonly {
-    readonly content?: {
-      readonly parts?: readonly { readonly text?: string }[];
-    };
-  }[];
-}
+const MAX_ATTEMPTS = 2;
 
 interface GeminiCallParams {
   readonly prompt: string;
@@ -34,10 +30,25 @@ interface GeminiCallParams {
   readonly apiKey: string;
 }
 
-interface SingleAttemptOutcome {
-  readonly text?: string;
-  readonly retryable: boolean;
-  readonly error?: string;
+type SingleAttemptOutcome =
+  | { readonly text: string; readonly retryable: false }
+  | { readonly text?: never; readonly retryable: boolean; readonly error: string };
+
+interface GeminiTaskSpec<TOutput> {
+  readonly prompt: string;
+  readonly systemPrompt: string;
+  readonly schema: unknown;
+  readonly outputSchema: z.ZodType<TOutput>;
+  readonly isGrounded: (parsed: TOutput, allowed: readonly number[]) => boolean;
+}
+
+function extractCandidateOutcome(json: unknown): SingleAttemptOutcome {
+  const parsed = GeminiResponseSchema.safeParse(json);
+  if (!parsed.success) {
+    return { retryable: false, error: 'ai.error.schema_violation' };
+  }
+  const text = parsed.data.candidates?.[0]?.content?.parts?.[0]?.text;
+  return text ? { text, retryable: false } : { retryable: false, error: 'ai.error.empty_response' };
 }
 
 async function executeSingleCall(
@@ -59,11 +70,7 @@ async function executeSingleCall(
     });
 
     if (response.ok) {
-      const json = (await response.json()) as GeminiResponse;
-      const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
-      return text
-        ? { text, retryable: false }
-        : { retryable: false, error: 'ai.error.empty_response' };
+      return extractCandidateOutcome(await response.json());
     }
 
     const isRetryable = response.status === 429 || response.status >= 500;
@@ -87,81 +94,77 @@ async function callGemini(params: GeminiCallParams): Promise<Result<string, stri
     },
   });
 
-  const first = await executeSingleCall(url, body, params.apiKey);
-  if (first.text) return ok(first.text);
-  if (!first.retryable) return err(first.error ?? 'ai.error.unknown');
+  let lastError = 'ai.error.failed_after_retry';
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+    const outcome = await executeSingleCall(url, body, params.apiKey);
+    if (outcome.text !== undefined) return ok(outcome.text);
+    lastError = outcome.error;
+    if (!outcome.retryable || attempt === MAX_ATTEMPTS) break;
+    await new Promise((resolve) => setTimeout(resolve, AI_RETRY_DELAY_MS));
+  }
+  return err(lastError);
+}
 
-  await new Promise((resolve) => setTimeout(resolve, AI_RETRY_DELAY_MS));
-  const second = await executeSingleCall(url, body, params.apiKey);
-  if (second.text) return ok(second.text);
-  return err(second.error ?? 'ai.error.failed_after_retry');
+async function executeGeminiTask<TOutput>(
+  apiKey: string | undefined,
+  payload: SanitizedPayload,
+  spec: GeminiTaskSpec<TOutput>,
+): Promise<Result<TOutput, string>> {
+  if (!apiKey || apiKey.trim().length === 0) {
+    return err('ai.error.missing_api_key');
+  }
+
+  const res = await callGemini({
+    prompt: spec.prompt,
+    systemPrompt: spec.systemPrompt,
+    schema: spec.schema,
+    apiKey,
+  });
+  if (!res.ok) return err(res.error);
+
+  let raw: unknown;
+  try {
+    raw = JSON.parse(res.value);
+  } catch {
+    return err('ai.error.schema_violation');
+  }
+
+  const parsed = spec.outputSchema.safeParse(raw);
+  if (!parsed.success) {
+    return err('ai.error.schema_violation');
+  }
+
+  const allowed = buildAllowedNumbers(payload);
+  if (!spec.isGrounded(parsed.data, allowed)) {
+    return err('ai.error.ungrounded_numbers');
+  }
+
+  return ok(parsed.data);
 }
 
 /** Cloud Gemini AI provider with strict privacy allowlist payload and numerical grounding checks. */
 export const GeminiProvider: AiProvider = {
   id: 'gemini',
 
-  async explainPlan(input: ExplainPlanInput): Promise<Result<AiExplanation, string>> {
-    if (!input.apiKey || input.apiKey.trim().length === 0) {
-      return err('ai.error.missing_api_key');
-    }
-
-    const prompt = `Explain this air quality scenario and actions: ${JSON.stringify(input.payload)}`;
-
-    const res = await callGemini({
-      prompt,
+  explainPlan(input: ExplainPlanInput): Promise<Result<AiExplanation, string>> {
+    return executeGeminiTask<AiExplanation>(input.apiKey, input.payload, {
+      prompt: `Explain this air quality scenario and actions: ${JSON.stringify(input.payload)}`,
       systemPrompt: EXPLAIN_SYSTEM_PROMPT,
       schema: EXPLAIN_RESPONSE_SCHEMA,
-      apiKey: input.apiKey,
+      outputSchema: AiExplanationSchema,
+      isGrounded: (parsed, allowed) =>
+        numbersAreGrounded(parsed.summary, allowed) &&
+        parsed.highlights.every((h) => numbersAreGrounded(h, allowed)),
     });
-    if (!res.ok) return err(res.error);
-
-    try {
-      const parsed = AiExplanationSchema.parse(JSON.parse(res.value));
-      const allowed = buildAllowedNumbers(input.payload);
-      const okSummary = numbersAreGrounded(parsed.summary, allowed);
-      const okHighlights = parsed.highlights.every((h) => numbersAreGrounded(h, allowed));
-
-      if (!okSummary || !okHighlights) {
-        return err('ai.error.ungrounded_numbers');
-      }
-
-      return ok({
-        summary: parsed.summary,
-        highlights: parsed.highlights,
-      });
-    } catch {
-      return err('ai.error.schema_violation');
-    }
   },
 
-  async answerQuestion(input: AnswerQuestionInput): Promise<Result<AiAnswer, string>> {
-    if (!input.apiKey || input.apiKey.trim().length === 0) {
-      return err('ai.error.missing_api_key');
-    }
-
-    const prompt = `Context: ${JSON.stringify(input.payload)}\nUser Question: ${input.question}`;
-
-    const res = await callGemini({
-      prompt,
+  answerQuestion(input: AnswerQuestionInput): Promise<Result<AiAnswer, string>> {
+    return executeGeminiTask<AiAnswer>(input.apiKey, input.payload, {
+      prompt: JSON.stringify({ context: input.payload, userQuestion: input.question }),
       systemPrompt: QA_SYSTEM_PROMPT,
       schema: QA_RESPONSE_SCHEMA,
-      apiKey: input.apiKey,
+      outputSchema: AiAnswerSchema,
+      isGrounded: (parsed, allowed) => numbersAreGrounded(parsed.text, allowed),
     });
-    if (!res.ok) return err(res.error);
-
-    try {
-      const parsed = AiAnswerSchema.parse(JSON.parse(res.value));
-      const allowed = buildAllowedNumbers(input.payload);
-      if (!numbersAreGrounded(parsed.text, allowed)) {
-        return err('ai.error.ungrounded_numbers');
-      }
-      return ok({
-        text: parsed.text,
-        suggestedActionId: parsed.suggestedActionId,
-      });
-    } catch {
-      return err('ai.error.schema_violation');
-    }
   },
 };

@@ -62,19 +62,19 @@ function createTestPayload(pm: number, actions: readonly RankedAction[] = []) {
   });
 }
 
+/** Wraps a body in an OK fetch mock response. */
+function mockOkJson(body: unknown) {
+  return { ok: true, json: async () => body };
+}
+
 /** Wraps text in a Gemini API response shape. */
 function mockGeminiBody(text: string) {
   return { candidates: [{ content: { parts: [{ text }] } }] };
 }
 
 describe('AI Privacy Contracts and Protections', () => {
-  beforeEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
+  beforeEach(() => vi.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('buildSanitizedPayload strips PII, caps actions to 5, and rounds PM2.5', () => {
     const actions = [30, 25, 20, 15, 10, 5].map((d, i) => createMockAction(`act${i + 1}`, d));
@@ -115,11 +115,7 @@ describe('AI Privacy Contracts and Protections', () => {
     const payload = createTestPayload(60);
 
     const expRes = await GeminiProvider.explainPlan({ payload, apiKey: '  ' });
-    const ansRes = await GeminiProvider.answerQuestion({
-      question: 'q',
-      payload,
-      apiKey: '',
-    });
+    const ansRes = await GeminiProvider.answerQuestion({ question: 'q', payload, apiKey: '' });
     expect(expRes.ok).toBe(false);
     expect(ansRes.ok).toBe(false);
     expect(spy).not.toHaveBeenCalled();
@@ -129,19 +125,19 @@ describe('AI Privacy Contracts and Protections', () => {
     let capturedUrl = '';
     let capturedBody = '';
     let capturedHeaderKey = '';
-
     const validMock = JSON.stringify({
       summary: 'Valid plan summary here.',
       highlights: ['Wear N95 outdoors'],
     });
 
-    global.fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
-      capturedUrl = String(url);
-      capturedBody = typeof init?.body === 'string' ? init.body : '';
-      const headers = init?.headers as Record<string, string> | undefined;
-      capturedHeaderKey = headers?.['X-goog-api-key'] ?? '';
-      return { ok: true, json: async () => mockGeminiBody(validMock) } as unknown as Response;
-    });
+    global.fetch = vi
+      .fn()
+      .mockImplementation(async (url: string | URL | Request, init?: RequestInit) => {
+        capturedUrl = String(url);
+        capturedBody = typeof init?.body === 'string' ? init.body : '';
+        capturedHeaderKey = new Headers(init?.headers).get('X-goog-api-key') ?? '';
+        return mockOkJson(mockGeminiBody(validMock));
+      });
 
     const payload = createTestPayload(250);
     const res = await GeminiProvider.explainPlan({ payload, apiKey: 'test-key' });
@@ -155,33 +151,35 @@ describe('AI Privacy Contracts and Protections', () => {
   });
 
   it('GeminiProvider rejects ungrounded numbers to prevent hallucinated claims', async () => {
-    const ungroundedMock = JSON.stringify({
-      summary: 'Drops by 88% tomorrow.',
-      highlights: ['Wear N95 mask'],
-    });
-
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => mockGeminiBody(ungroundedMock),
-    });
-
     const payload = createTestPayload(150, [createMockAction('act1', 25)]);
-    const res = await GeminiProvider.explainPlan({ payload, apiKey: 'k' });
+    const badPlan = JSON.stringify({
+      summary: 'Follow your indoor air safety plan.',
+      highlights: ['Drops by 88% tomorrow.'],
+    });
+    global.fetch = vi.fn().mockResolvedValue(mockOkJson(mockGeminiBody(badPlan)));
+    const expRes = await GeminiProvider.explainPlan({ payload, apiKey: 'k' });
+    expect(expRes).toEqual({ ok: false, error: 'ai.error.ungrounded_numbers' });
 
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.error).toBe('ai.error.ungrounded_numbers');
+    const badAns = JSON.stringify({ text: 'Reduces exposure by 77%.' });
+    global.fetch = vi.fn().mockResolvedValue(mockOkJson(mockGeminiBody(badAns)));
+    const ansRes = await GeminiProvider.answerQuestion({ question: 'Safe?', payload, apiKey: 'k' });
+    expect(ansRes).toEqual({ ok: false, error: 'ai.error.ungrounded_numbers' });
   });
 
-  it('GeminiProvider handles schema violation gracefully', async () => {
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => mockGeminiBody('NOT_VALID_JSON'),
-    });
-
+  it('GeminiProvider handles schema violation and invalid upstream shapes gracefully', async () => {
     const payload = createTestPayload(150);
-    const res = await GeminiProvider.explainPlan({ payload, apiKey: 'k' });
+    global.fetch = vi.fn().mockResolvedValue(mockOkJson(mockGeminiBody('NOT_VALID_JSON')));
+    const expRes = await GeminiProvider.explainPlan({ payload, apiKey: 'k' });
+    expect(expRes).toEqual({ ok: false, error: 'ai.error.schema_violation' });
 
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.error).toBe('ai.error.schema_violation');
+    global.fetch = vi.fn().mockResolvedValue(mockOkJson(mockGeminiBody(JSON.stringify({ x: 1 }))));
+    const ansRes = await GeminiProvider.answerQuestion({ question: 'Safe?', payload, apiKey: 'k' });
+    expect(ansRes).toEqual({ ok: false, error: 'ai.error.schema_violation' });
+
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue(mockOkJson({ candidates: [{ content: { parts: 'bad' } }] }));
+    const upRes = await GeminiProvider.answerQuestion({ question: 'Safe?', payload, apiKey: 'k' });
+    expect(upRes).toEqual({ ok: false, error: 'ai.error.schema_violation' });
   });
 });

@@ -4,6 +4,11 @@ import { LocalProvider } from '../src/ai/local';
 import type { SanitizedPayload } from '../src/ai/port';
 import { answerWithFallback, explainWithFallback, selectProvider } from '../src/ai/select';
 
+/** Wraps text in a mocked Gemini 200 JSON response. */
+function mockGeminiText(text: string) {
+  return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text }] } }] }) };
+}
+
 describe('AI Providers & Fallback Engine', () => {
   const payload: SanitizedPayload = {
     aqiBandKey: 'aqi.band.hazardous',
@@ -16,15 +21,10 @@ describe('AI Providers & Fallback Engine', () => {
     language: 'en',
   };
 
-  beforeEach(() => {
-    vi.restoreAllMocks();
-  });
+  beforeEach(() => vi.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('LocalProvider explains plan deterministically and answers intent-matched topics', async () => {
+  it('LocalProvider explains plan deterministically and answers topic queries', async () => {
     const expEn = await LocalProvider.explainPlan({ payload });
     expect(expEn.ok).toBe(true);
     if (expEn.ok) {
@@ -47,9 +47,7 @@ describe('AI Providers & Fallback Engine', () => {
       payload,
     });
     expect(ansCooking.ok).toBe(true);
-    if (ansCooking.ok) {
-      expect(ansCooking.value.text).toContain('exhaust');
-    }
+    if (ansCooking.ok) expect(ansCooking.value.text).toContain('exhaust');
 
     const ansUnknown = await LocalProvider.answerQuestion({
       question: 'What is the stock market trend?',
@@ -59,12 +57,10 @@ describe('AI Providers & Fallback Engine', () => {
   });
 
   it('LocalProvider handles Hindi language responses correctly', async () => {
-    const hindiPayload = { ...payload, language: 'hi' as const };
+    const hindiPayload: SanitizedPayload = { ...payload, language: 'hi' };
     const expHi = await LocalProvider.explainPlan({ payload: hindiPayload });
     expect(expHi.ok).toBe(true);
-    if (expHi.ok) {
-      expect(expHi.value.summary).toContain('50%');
-    }
+    if (expHi.ok) expect(expHi.value.summary).toContain('50%');
 
     const ansHi = await LocalProvider.answerQuestion({
       question: 'क्या प्यूरीफायर जरूरी है?',
@@ -87,48 +83,79 @@ describe('AI Providers & Fallback Engine', () => {
   });
 
   it('GeminiProvider rejects responses containing ungrounded numbers', async () => {
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        candidates: [
-          {
-            content: {
-              parts: [
-                {
-                  text: JSON.stringify({
-                    summary: 'Tomorrow PM2.5 drops to 89.',
-                    highlights: ['Outdoor air drops by 99%'],
-                  }),
-                },
-              ],
-            },
-          },
-        ],
-      }),
+    const badExp = JSON.stringify({
+      summary: 'Tomorrow PM2.5 drops to 89.',
+      highlights: ['Outdoor air drops by 99%'],
     });
+    global.fetch = vi.fn().mockResolvedValue(mockGeminiText(badExp));
+    const expRes = await GeminiProvider.explainPlan({ payload, apiKey: 'test-key' });
+    expect(expRes).toEqual({ ok: false, error: 'ai.error.ungrounded_numbers' });
 
-    const res = await GeminiProvider.explainPlan({ payload, apiKey: 'test-key' });
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.error).toBe('ai.error.ungrounded_numbers');
+    const badAns = JSON.stringify({ text: 'Air quality improves by 77% overnight.' });
+    global.fetch = vi.fn().mockResolvedValue(mockGeminiText(badAns));
+    const ansRes = await GeminiProvider.answerQuestion({
+      question: 'How is air tomorrow?',
+      payload,
+      apiKey: 'test-key',
+    });
+    expect(ansRes).toEqual({ ok: false, error: 'ai.error.ungrounded_numbers' });
   });
 
-  it('GeminiProvider retries on 500 error before failing safely', async () => {
+  it('GeminiProvider retries on 500 error and HTTP 429', async () => {
     let callCount = 0;
     global.fetch = vi.fn().mockImplementation(async () => {
       callCount += 1;
       return { ok: false, status: 500 };
     });
+    const fail500 = await GeminiProvider.explainPlan({ payload, apiKey: 'test-key' });
+    expect(fail500).toEqual({ ok: false, error: 'ai.error.http_500' });
+    expect(callCount).toBe(2);
 
-    const res = await GeminiProvider.explainPlan({ payload, apiKey: 'test-key' });
-    expect(res.ok).toBe(false);
-    expect(callCount).toBe(2); // Initial attempt + 1 retry
+    let rateLimitCalls = 0;
+    const validAns = JSON.stringify({ text: 'Stay indoors with your HEPA purifier running.' });
+    global.fetch = vi.fn().mockImplementation(async () => {
+      rateLimitCalls += 1;
+      return rateLimitCalls === 1 ? { ok: false, status: 429 } : mockGeminiText(validAns);
+    });
+    const ok429 = await GeminiProvider.answerQuestion({
+      question: 'Should we stay inside?',
+      payload,
+      apiKey: 'test-key',
+    });
+    expect(ok429).toEqual({
+      ok: true,
+      value: { text: 'Stay indoors with your HEPA purifier running.' },
+    });
+    expect(rateLimitCalls).toBe(2);
   });
 
-  it('selectProvider and fallback helpers fall back to LocalProvider when Gemini fails', async () => {
+  it('GeminiProvider rejects bad upstream shape, empty text, and schema errors', async () => {
+    const badUpstream = { ok: true, json: async () => ({ candidates: 'bad' }) };
+    global.fetch = vi.fn().mockResolvedValue(badUpstream);
+    const badShape = await GeminiProvider.explainPlan({ payload, apiKey: 'test-key' });
+    expect(badShape).toEqual({ ok: false, error: 'ai.error.schema_violation' });
+
+    global.fetch = vi.fn().mockResolvedValue(mockGeminiText(''));
+    const emptyRes = await GeminiProvider.explainPlan({ payload, apiKey: 'test-key' });
+    expect(emptyRes).toEqual({ ok: false, error: 'ai.error.empty_response' });
+
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 400 });
+    const badReq = await GeminiProvider.answerQuestion({ question: 'q?', payload, apiKey: 'k' });
+    expect(badReq).toEqual({ ok: false, error: 'ai.error.http_400' });
+
+    global.fetch = vi.fn().mockResolvedValue(mockGeminiText('NOT_JSON'));
+    const badJson = await GeminiProvider.answerQuestion({ question: 'q?', payload, apiKey: 'k' });
+    expect(badJson).toEqual({ ok: false, error: 'ai.error.schema_violation' });
+
+    global.fetch = vi.fn().mockResolvedValue(mockGeminiText(JSON.stringify({ text: 'ok' })));
+    const errSchema = await GeminiProvider.answerQuestion({ question: 'q?', payload, apiKey: 'k' });
+    expect(errSchema).toEqual({ ok: false, error: 'ai.error.schema_violation' });
+  });
+
+  it('selectProvider and fallback helpers use LocalProvider when Gemini fails', async () => {
     expect(selectProvider().id).toBe('local');
     expect(selectProvider('valid-key').id).toBe('gemini');
 
-    // Mock Gemini failure
     global.fetch = vi.fn().mockRejectedValue(new Error('Network error'));
 
     const fallbackExp = await explainWithFallback({ payload, apiKey: 'invalid-key' });
@@ -143,26 +170,12 @@ describe('AI Providers & Fallback Engine', () => {
     expect(fallbackAns.text).toContain('N95');
   });
 
-  it('GeminiProvider and fallback helpers succeed when Gemini returns valid structured JSON', async () => {
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        candidates: [
-          {
-            content: {
-              parts: [
-                {
-                  text: JSON.stringify({
-                    text: 'Keep all windows sealed and operate a HEPA air cleaner continuously.',
-                    suggestedActionId: 'purifier_bedroom',
-                  }),
-                },
-              ],
-            },
-          },
-        ],
-      }),
+  it('GeminiProvider and fallback helpers succeed on valid structured JSON', async () => {
+    const validAns = JSON.stringify({
+      text: 'Keep all windows sealed and operate a HEPA air cleaner continuously.',
+      suggestedActionId: 'purifier_bedroom',
     });
+    global.fetch = vi.fn().mockResolvedValue(mockGeminiText(validAns));
 
     const ans = await GeminiProvider.answerQuestion({
       question: 'How to clean air?',

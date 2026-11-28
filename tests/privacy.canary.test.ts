@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { GeminiProvider } from '../src/ai/gemini';
 import {
   DISCLOSED_FIELDS,
@@ -101,7 +102,7 @@ describe('Privacy Canary and Data Minimization', () => {
 
     global.fetch = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
       capturedUrl = url;
-      capturedBody = (init?.body as string) ?? '';
+      capturedBody = typeof init?.body === 'string' ? init.body : '';
       capturedHeaders = init?.headers;
       return {
         ok: true,
@@ -143,8 +144,7 @@ describe('Privacy Canary and Data Minimization', () => {
     expect(capturedUrl).not.toContain('key=');
 
     // API Key must be passed exclusively via X-goog-api-key header
-    const headers = capturedHeaders as Record<string, string>;
-    expect(headers['X-goog-api-key']).toBe(CANARY_API_KEY);
+    expect(capturedHeaders).toMatchObject({ 'X-goog-api-key': CANARY_API_KEY });
 
     // Verify API key is never written to localStorage or sessionStorage
     if (typeof window !== 'undefined') {
@@ -157,7 +157,7 @@ describe('Privacy Canary and Data Minimization', () => {
     let capturedBody = '';
 
     global.fetch = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) => {
-      capturedBody = (init?.body as string) ?? '';
+      capturedBody = typeof init?.body === 'string' ? init.body : '';
       return {
         ok: true,
         json: async () => ({
@@ -183,11 +183,16 @@ describe('Privacy Canary and Data Minimization', () => {
     });
     expect(res.ok).toBe(true);
     expect(capturedBody).toContain(QUESTION_CANARY);
-    const parsed = JSON.parse(capturedBody) as { contents?: { parts?: { text?: string }[] }[] };
-    const prompt = parsed.contents?.[0]?.parts?.[0]?.text ?? '';
-    expect(prompt).toContain(`User Question: Is it safe to walk? ${QUESTION_CANARY}`);
-    const contextJson = prompt.split('User Question:')[0] ?? '';
-    expect(contextJson).not.toContain(QUESTION_CANARY);
+    const reqBody = z
+      .object({ contents: z.array(z.object({ parts: z.array(z.object({ text: z.string() })) })) })
+      .parse(JSON.parse(capturedBody));
+    const prompt = reqBody.contents[0]?.parts[0]?.text ?? '';
+    const promptObj = z
+      .object({ context: z.record(z.string(), z.unknown()), userQuestion: z.string() })
+      .parse(JSON.parse(prompt));
+    expect(promptObj.userQuestion).toBe(`Is it safe to walk? ${QUESTION_CANARY}`);
+    expect(JSON.stringify(promptObj.context)).not.toContain(QUESTION_CANARY);
+    expect(Object.keys(promptObj.context).sort()).toEqual(Object.keys(payload).sort());
     expect(capturedBody).not.toContain(CANARY_CITY);
     expect(capturedBody).not.toContain(CANARY_NICKNAME);
   });
