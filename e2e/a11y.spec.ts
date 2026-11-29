@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, gotoReady } from './fixtures';
 import type { Page, TestInfo } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { A11Y_NAMES } from '../src/shared/a11y-names';
@@ -37,7 +37,7 @@ test.describe('Accessibility Audits - Five Feature Tabs', () => {
   test('first run audit (Location tab) has zero accessibility violations', async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
+    await gotoReady(page);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await assertZeroA11yViolations(page, testInfo);
   });
@@ -45,20 +45,20 @@ test.describe('Accessibility Audits - Five Feature Tabs', () => {
   test('city selected state (Location tab) has zero accessibility violations', async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
+    await gotoReady(page);
     await selectGurugramCity(page);
     await assertZeroA11yViolations(page, testInfo);
   });
 
   test('household profile view has zero accessibility violations', async ({ page }, testInfo) => {
-    await page.goto('/');
+    await gotoReady(page);
     await page.getByRole('tab', { name: A11Y_NAMES.tabs.household }).click();
     await expect(page.locator('#household-profile')).toBeVisible();
     await assertZeroA11yViolations(page, testInfo);
   });
 
   test('exposure plan view has zero accessibility violations', async ({ page }, testInfo) => {
-    await page.goto('/');
+    await gotoReady(page);
     await selectGurugramCity(page);
     await page.getByRole('tab', { name: A11Y_NAMES.tabs.plan }).click();
     await expect(page.locator('#exposure-plan')).toBeVisible();
@@ -66,7 +66,7 @@ test.describe('Accessibility Audits - Five Feature Tabs', () => {
   });
 
   test('ask panel view has zero accessibility violations', async ({ page }, testInfo) => {
-    await page.goto('/');
+    await gotoReady(page);
     await selectGurugramCity(page);
     await page.getByRole('tab', { name: A11Y_NAMES.tabs.ask }).click();
     await expect(page.locator('#ask-panel')).toBeVisible();
@@ -74,7 +74,7 @@ test.describe('Accessibility Audits - Five Feature Tabs', () => {
   });
 
   test('community advisory view has zero accessibility violations', async ({ page }, testInfo) => {
-    await page.goto('/');
+    await gotoReady(page);
     await selectGurugramCity(page);
     await page.getByRole('tab', { name: A11Y_NAMES.tabs.community }).click();
     await expect(page.locator('#community-advisory')).toBeVisible();
@@ -84,7 +84,7 @@ test.describe('Accessibility Audits - Five Feature Tabs', () => {
 
 test.describe('Accessibility Audits - Localization and Print Modes', () => {
   test('Hindi localization mode has zero accessibility violations', async ({ page }, testInfo) => {
-    await page.goto('/');
+    await gotoReady(page);
     await selectGurugramCity(page);
     await page.getByRole('button', { name: A11Y_NAMES.buttons.switchLanguage }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
@@ -92,7 +92,7 @@ test.describe('Accessibility Audits - Localization and Print Modes', () => {
   });
 
   test('print media emulation has zero accessibility violations', async ({ page }, testInfo) => {
-    await page.goto('/');
+    await gotoReady(page);
     await selectGurugramCity(page);
     await page.getByRole('tab', { name: A11Y_NAMES.tabs.community }).click();
     await expect(page.locator('#community-advisory')).toBeVisible();
@@ -103,7 +103,7 @@ test.describe('Accessibility Audits - Localization and Print Modes', () => {
   test('roving tablist passes axe tab and ARIA rules after keyboard activation', async ({
     page,
   }) => {
-    await page.goto('/');
+    await gotoReady(page);
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');

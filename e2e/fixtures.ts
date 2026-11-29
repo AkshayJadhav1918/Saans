@@ -125,4 +125,10 @@ export const test = baseTest.extend<{
   ],
 });
 
+/** Navigates to the app root and waits until the navigation tab list has rendered. */
+export async function gotoReady(page: Page): Promise<void> {
+  await page.goto('/');
+  await expect(page.getByRole('tablist')).toBeVisible();
+}
+
 export { expect };

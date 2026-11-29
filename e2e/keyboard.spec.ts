@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, gotoReady } from './fixtures';
 import type { Page } from '@playwright/test';
 import { A11Y_NAMES } from '../src/shared/a11y-names';
 
@@ -98,7 +98,7 @@ async function expectActiveTabAndPanel(
 
 test.describe('Keyboard Navigation - Core Flow', () => {
   test('skip link is keyboard focusable and navigates to main content', async ({ page }) => {
-    await page.goto('/');
+    await gotoReady(page);
     await page.keyboard.press('Tab');
 
     const skipLink = page.getByRole('link', { name: A11Y_NAMES.skipLink });
@@ -112,7 +112,7 @@ test.describe('Keyboard Navigation - Core Flow', () => {
   test('activates all five tabs via keyboard only (arrows, wrap, Home, End, Enter, Space)', async ({
     page,
   }) => {
-    await page.goto('/');
+    await gotoReady(page);
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
@@ -138,7 +138,7 @@ test.describe('Keyboard Navigation - Core Flow', () => {
   });
 
   test('complete workflow can be operated solely through keyboard navigation', async ({ page }) => {
-    await page.goto('/');
+    await gotoReady(page);
     await setupCityAndHouseholdViaKeyboard(page);
     await inspectPlanAndAskViaKeyboard(page);
   });
@@ -146,7 +146,7 @@ test.describe('Keyboard Navigation - Core Flow', () => {
 
 test.describe('Keyboard Navigation - Focus Trap Check', () => {
   test('no keyboard focus trap exists when tabbing through interface', async ({ page }) => {
-    await page.goto('/');
+    await gotoReady(page);
 
     const visitedElements = new Set<string>();
     for (let i = 0; i < 8; i += 1) {
