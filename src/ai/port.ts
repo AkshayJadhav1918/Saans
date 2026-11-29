@@ -1,3 +1,4 @@
+import type { Timers } from '../domain/ports';
 import type { Result } from '../domain/result';
 
 export interface SanitizedActionPayload {
@@ -26,12 +27,14 @@ export interface AiAnswer {
 export interface ExplainPlanInput {
   readonly payload: SanitizedPayload;
   readonly apiKey?: string;
+  readonly timers?: Timers | undefined;
 }
 
 export interface AnswerQuestionInput {
   readonly question: string;
   readonly payload: SanitizedPayload;
   readonly apiKey?: string;
+  readonly timers?: Timers | undefined;
 }
 
 export interface AiProvider {

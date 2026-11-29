@@ -1,5 +1,5 @@
 import { buildBaselineScenario } from '../src/domain/plan';
-import type { Clock, IdGen } from '../src/domain/ports';
+import type { Clock, IdGen, Timers } from '../src/domain/ports';
 import type { HourlySeries, HouseholdProfile, Scenario } from '../src/domain/types';
 
 /**
@@ -72,4 +72,43 @@ export function createDefaultBaselineScenario(): Scenario {
     commuteMode: 'commute_two_wheeler',
     hasAirPurifier: false,
   });
+}
+
+/** Manually driven timer fixture that records requested delays and fires callbacks on demand. */
+export interface FakeTimers extends Timers {
+  readonly delays: number[];
+  readonly sleeps: number[];
+  readonly pending: () => number;
+  readonly fireAll: () => void;
+}
+
+/** Creates a deterministic timer port for tests that must not wait on real time. */
+export function createFakeTimers(): FakeTimers {
+  const queue = new Map<number, () => void>();
+  const delays: number[] = [];
+  const sleeps: number[] = [];
+  let nextHandle = 0;
+  return {
+    delays,
+    sleeps,
+    after: (delayMs, callback) => {
+      nextHandle += 1;
+      const handle = nextHandle;
+      delays.push(delayMs);
+      queue.set(handle, callback);
+      return () => {
+        queue.delete(handle);
+      };
+    },
+    sleep: (delayMs) => {
+      sleeps.push(delayMs);
+      return Promise.resolve();
+    },
+    pending: () => queue.size,
+    fireAll: () => {
+      const callbacks = [...queue.values()];
+      queue.clear();
+      callbacks.forEach((callback) => callback());
+    },
+  };
 }

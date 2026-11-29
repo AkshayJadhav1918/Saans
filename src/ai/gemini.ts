@@ -9,6 +9,7 @@ import {
   TIMEOUT_MS,
 } from '../config/ai-constants';
 import { GEMINI_API_BASE_URL, GEMINI_MODEL_ID } from '../config/models';
+import { createSystemTimers, type Timers } from '../domain/ports';
 import { err, ok, type Result } from '../domain/result';
 import { buildAllowedNumbers, numbersAreGrounded } from './grounding';
 import type {
@@ -22,12 +23,14 @@ import type {
 import { AiAnswerSchema, AiExplanationSchema, GeminiResponseSchema } from './schema';
 
 const MAX_ATTEMPTS = 2;
+const SYSTEM_TIMERS: Timers = createSystemTimers();
 
 interface GeminiCallParams {
   readonly prompt: string;
   readonly systemPrompt: string;
   readonly schema: unknown;
   readonly apiKey: string;
+  readonly timers: Timers;
 }
 
 type SingleAttemptOutcome =
@@ -38,6 +41,7 @@ interface GeminiTaskSpec<TOutput> {
   readonly prompt: string;
   readonly systemPrompt: string;
   readonly schema: unknown;
+  readonly timers: Timers;
   readonly outputSchema: z.ZodType<TOutput>;
   readonly isGrounded: (parsed: TOutput, allowed: readonly number[]) => boolean;
 }
@@ -55,9 +59,10 @@ async function executeSingleCall(
   url: string,
   body: string,
   apiKey: string,
+  timers: Timers,
 ): Promise<SingleAttemptOutcome> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const cancelTimeout = timers.after(TIMEOUT_MS, () => controller.abort());
   try {
     const response = await fetch(url, {
       method: 'POST',
@@ -78,7 +83,7 @@ async function executeSingleCall(
   } catch {
     return { retryable: true, error: 'ai.error.network_or_timeout' };
   } finally {
-    clearTimeout(timer);
+    cancelTimeout();
   }
 }
 
@@ -96,11 +101,11 @@ async function callGemini(params: GeminiCallParams): Promise<Result<string, stri
 
   let lastError = 'ai.error.failed_after_retry';
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    const outcome = await executeSingleCall(url, body, params.apiKey);
+    const outcome = await executeSingleCall(url, body, params.apiKey, params.timers);
     if (outcome.text !== undefined) return ok(outcome.text);
     lastError = outcome.error;
     if (!outcome.retryable || attempt === MAX_ATTEMPTS) break;
-    await new Promise((resolve) => setTimeout(resolve, AI_RETRY_DELAY_MS));
+    await params.timers.sleep(AI_RETRY_DELAY_MS);
   }
   return err(lastError);
 }
@@ -119,6 +124,7 @@ async function executeGeminiTask<TOutput>(
     systemPrompt: spec.systemPrompt,
     schema: spec.schema,
     apiKey,
+    timers: spec.timers,
   });
   if (!res.ok) return err(res.error);
 
@@ -151,6 +157,7 @@ export const GeminiProvider: AiProvider = {
       prompt: `Explain this air quality scenario and actions: ${JSON.stringify(input.payload)}`,
       systemPrompt: EXPLAIN_SYSTEM_PROMPT,
       schema: EXPLAIN_RESPONSE_SCHEMA,
+      timers: input.timers ?? SYSTEM_TIMERS,
       outputSchema: AiExplanationSchema,
       isGrounded: (parsed, allowed) =>
         numbersAreGrounded(parsed.summary, allowed) &&
@@ -163,6 +170,7 @@ export const GeminiProvider: AiProvider = {
       prompt: JSON.stringify({ context: input.payload, userQuestion: input.question }),
       systemPrompt: QA_SYSTEM_PROMPT,
       schema: QA_RESPONSE_SCHEMA,
+      timers: input.timers ?? SYSTEM_TIMERS,
       outputSchema: AiAnswerSchema,
       isGrounded: (parsed, allowed) => numbersAreGrounded(parsed.text, allowed),
     });

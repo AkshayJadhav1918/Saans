@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { createCounterIdGen, createSystemClock, type Clock } from '../../domain/ports';
+import { NOTICE_DISMISS_MS } from '../../config/constants';
+import {
+  createCounterIdGen,
+  createSystemClock,
+  createSystemTimers,
+  type Clock,
+  type Timers,
+} from '../../domain/ports';
 import type { DayPlan } from '../../domain/types';
 import { generateIcsCalendar, generateTextPlan } from '../../exports';
 import { translate } from '../../i18n';
@@ -12,15 +19,19 @@ import { usePlan } from './usePlan';
 
 export interface PlanPanelProps {
   readonly clock?: Clock | undefined;
+  readonly timers?: Timers | undefined;
   readonly onNavigateTab?: ((tab: 'location' | 'household') => void) | undefined;
 }
 
 interface ExportBarProps {
   readonly plan: DayPlan;
   readonly clock?: Clock | undefined;
+  readonly timers: Timers;
 }
 
-function PlanExportBar({ plan, clock }: ExportBarProps): JSX.Element {
+const DEFAULT_TIMERS: Timers = createSystemTimers();
+
+function PlanExportBar({ plan, clock, timers }: ExportBarProps): JSX.Element {
   const [copyNotice, setCopyNotice] = useState<string | null>(null);
   const language = useAppStore((s) => s.language);
   const profile = useAppStore((s) => s.profile);
@@ -53,7 +64,7 @@ function PlanExportBar({ plan, clock }: ExportBarProps): JSX.Element {
     if (typeof navigator !== 'undefined') {
       await navigator.clipboard?.writeText(res.content);
       setCopyNotice(translate(language, 'export.text.copied'));
-      setTimeout(() => setCopyNotice(null), 3000);
+      timers.after(NOTICE_DISMISS_MS, () => setCopyNotice(null));
     }
   };
 
@@ -80,7 +91,11 @@ function PlanExportBar({ plan, clock }: ExportBarProps): JSX.Element {
 }
 
 /** Primary accessible plan panel presenting the personalized exposure budget, mitigations, and optimal windows. */
-export function PlanPanel({ clock, onNavigateTab }: PlanPanelProps = {}): JSX.Element {
+export function PlanPanel({
+  clock,
+  timers = DEFAULT_TIMERS,
+  onNavigateTab,
+}: PlanPanelProps = {}): JSX.Element {
   const { plan, viewModel, hasData, isLoading, isActionExpanded, toggleActionExpanded } =
     usePlan(clock);
   const language = useAppStore((s) => s.language);
@@ -122,7 +137,7 @@ export function PlanPanel({ clock, onNavigateTab }: PlanPanelProps = {}): JSX.El
   return (
     <Section id="exposure-plan" title={title} subtitle={subtitle}>
       <div className="flex flex-col gap-6">
-        {plan && <PlanExportBar plan={plan} clock={clock} />}
+        {plan && <PlanExportBar plan={plan} clock={clock} timers={timers} />}
         <ExposureBudgetCard
           comparison={viewModel.comparison}
           members={viewModel.members}

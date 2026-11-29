@@ -1,4 +1,6 @@
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import { FOCUS_DELAY_MS } from '../config/constants';
+import { createSystemTimers, type Timers } from '../domain/ports';
 import { translate } from '../i18n';
 import { SkipLink, Spinner } from '../shared';
 import { loadPersistedState, savePersistedState } from '../state/persist';
@@ -42,8 +44,14 @@ function renderActivePanel(
   }
 }
 
+const DEFAULT_TIMERS: Timers = createSystemTimers();
+
+export interface AppProps {
+  readonly timers?: Timers | undefined;
+}
+
 /** Primary accessible application shell assembling landmarks, navigation, and lazy-loaded features. */
-export function App(): React.JSX.Element {
+export function App({ timers = DEFAULT_TIMERS }: AppProps = {}): React.JSX.Element {
   const [activeTab, setActiveTab] = useState<NavTabId>('location');
   const language = useAppStore((s) => s.language);
 
@@ -71,19 +79,22 @@ export function App(): React.JSX.Element {
     setActiveTab(tabId);
   }, []);
 
-  const handleNavigatePanel = useCallback((tabId: NavTabId) => {
-    setActiveTab(tabId);
-    const tabItem = NAV_TABS.find((t) => t.id === tabId);
-    if (tabItem && typeof document !== 'undefined') {
-      setTimeout(() => {
-        const heading = document.getElementById(tabItem.panelHeadingId);
-        if (heading) {
-          heading.setAttribute('tabindex', '-1');
-          heading.focus();
-        }
-      }, 50);
-    }
-  }, []);
+  const handleNavigatePanel = useCallback(
+    (tabId: NavTabId) => {
+      setActiveTab(tabId);
+      const tabItem = NAV_TABS.find((t) => t.id === tabId);
+      if (tabItem && typeof document !== 'undefined') {
+        timers.after(FOCUS_DELAY_MS, () => {
+          const heading = document.getElementById(tabItem.panelHeadingId);
+          if (heading) {
+            heading.setAttribute('tabindex', '-1');
+            heading.focus();
+          }
+        });
+      }
+    },
+    [timers],
+  );
 
   return (
     <div className="min-h-screen flex flex-col bg-bg-base text-text-main font-sans">

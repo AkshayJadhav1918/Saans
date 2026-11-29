@@ -23,7 +23,7 @@ import {
   removeMemberFromList,
   toggleRespiratoryInList,
   updateMemberRoleInList,
-} from './useHousehold';
+} from './household.members';
 
 beforeEach(() => {
   useAppStore.setState({

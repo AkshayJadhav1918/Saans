@@ -17,7 +17,7 @@
 - **Documentation**: Exactly one-line JSDoc comment on every exported function.
 - **Cleanliness**: Zero `TODO`, zero `FIXME`, zero commented-out code.
 - **Units**: Integer arithmetic for micrograms and currency.
-- **Inversion of Control**: Injected `Clock` and `IdGen` ports for all time and ID operations.
+- **Inversion of Control**: Injected `Clock`, `IdGen`, and `Timers` ports (`src/domain/ports.ts`) for time, ID, and delay operations.
 
 ## Layering Boundaries
 

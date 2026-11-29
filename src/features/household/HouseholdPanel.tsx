@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import type { IdGen } from '../../domain/ports';
+import { NOTICE_DISMISS_MS } from '../../config/constants';
+import { createSystemTimers, type IdGen, type Timers } from '../../domain/ports';
 import { translate, type Language } from '../../i18n';
 import { Button, Card, Field, Notice, Section } from '../../shared';
 import { clearPersistedState } from '../../state/persist';
@@ -9,7 +10,10 @@ import { useHousehold } from './useHousehold';
 
 export interface HouseholdPanelProps {
   readonly idGen?: IdGen;
+  readonly timers?: Timers;
 }
+
+const DEFAULT_TIMERS: Timers = createSystemTimers();
 
 export interface HouseholdActionsBarProps {
   readonly language: Language;
@@ -43,7 +47,10 @@ export function HouseholdActionsBar({
 }
 
 /** Accessible household profile configuration panel for managing family vulnerability and routine. */
-export function HouseholdPanel({ idGen }: HouseholdPanelProps = {}): JSX.Element {
+export function HouseholdPanel({
+  idGen,
+  timers = DEFAULT_TIMERS,
+}: HouseholdPanelProps = {}): JSX.Element {
   const [clearNotice, setClearNotice] = useState<string | null>(null);
   const language = useAppStore((state) => state.language);
   const hh = useHousehold({ idGen });
@@ -56,7 +63,7 @@ export function HouseholdPanel({ idGen }: HouseholdPanelProps = {}): JSX.Element
   const handleClearData = () => {
     clearPersistedState();
     setClearNotice(translate(language, 'export.clear.success'));
-    setTimeout(() => setClearNotice(null), 3000);
+    timers.after(NOTICE_DISMISS_MS, () => setClearNotice(null));
   };
 
   return (

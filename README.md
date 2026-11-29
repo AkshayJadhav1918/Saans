@@ -2,10 +2,14 @@
 
 > Urban air quality co-pilot calculating personalized inhaled PM2.5 exposure budgets and verified mitigation actions for families experiencing winter smog.
 
+## 1. Overview
+
 - **Live Application**: https://saans-phi.vercel.app
 - **Security Headers**: Security headers (frame-ancestors, nosniff, HSTS, COOP, CORP) are sent by the Vercel deployment via vercel.json. The GitHub Pages build serves the same app without those headers. (`npm run test -- src/config/csp.test.ts`, `curl -sI https://saans-phi.vercel.app`)
 - **Demo Video (about 3 min)**: https://youtu.be/jGfR11lPgOc?si=GgMkuK7yhmWwLCza
 - **Platform Config Note**: `vercel.json` is the only config file outside build/lint tooling (`git ls-files | grep vercel`), added because Vercel needs it to serve HTTP response security headers that HTML `<meta>` elements do not set (`npm run test -- src/config/csp.test.ts`).
+
+**Quick start** (Node >= 20.19): `npm ci --ignore-scripts`, then `npm run dev`. Run every gate with `npm run check` (details in section 10).
 
 ## 2. Chosen Vertical and Persona
 
@@ -73,7 +77,7 @@ Architectural decisions are tracked in `docs/adr/` (0001-stack, 0002-layering, 0
 
 - **Directory Map & Layering Rules** (`AGENTS.md`, `docs/adr/0002-layering.md`, `eslint.config.js` via `npm run lint`):
   - `src/config/`: Domain, app, AI, AQI, CSP, model, and schedule constants (`src/config/schedule-constants.ts`, `npm run test`)
-  - `src/domain/`: Pure deterministic TypeScript engines (`Result<T, E>`, no React/Zustand/DOM/fetch/Zod; enforced by ESLint `no-restricted-imports` and `no-restricted-globals` in `eslint.config.js`, `npm run lint`)
+  - `src/domain/`: Pure deterministic TypeScript engines and the `Clock`, `IdGen`, and `Timers` ports (`src/domain/ports.ts`, `src/domain/timers.test.ts`; `Result<T, E>`, no React/Zustand/DOM/fetch/Zod; enforced by ESLint `no-restricted-imports` and `no-restricted-globals` in `eslint.config.js`, `npm run lint`)
   - `src/data/`: Open-Meteo adapters, `SessionCache`, `fetchJson`, Zod response schemas (`npm run test -- src/data/data.test.ts`)
   - `src/ai/`: Gemini and Local providers, allowlist payload builder, grounding, and prompt guard (`npm run test -- src/ai/ai-core.test.ts src/ai/ai-providers.test.ts src/ai/privacy.canary.test.ts`)
   - `src/state/`: Zustand client store (`src/state/store.ts`), versioned `localStorage` persistence, and migrations (`src/state/persist.ts`, `src/state/migrate.ts`, `npm run test -- src/state/persist.test.ts`)
@@ -103,7 +107,7 @@ Architectural decisions are tracked in `docs/adr/` (0001-stack, 0002-layering, 0
 | **Code Quality**      | Max 200 lines/file, max 60 lines/fn, complexity <= 10, no explicit `any`                    | `AGENTS.md`, `eslint.config.js`                         | `npm run lint` && `npm run typecheck`                                              |
 | **Security**          | Data minimization payload, CSP headers/meta, 280-char guard, memory-only key, `SECURITY.md` | `src/config/csp.ts`, `vercel.json`, `src/ai/payload.ts` | `npm run test -- src/ai/privacy.canary.test.ts src/config/csp.test.ts`             |
 | **Efficiency**        | Vite vendor chunk splitting, 30-minute `SessionCache`                                       | `vite.config.ts`, `src/data/cache.ts`                   | `npm run build` && `npm run test -- src/data/data.test.ts`                         |
-| **Testing**           | >= 87% branch and >= 95% statement/line/fn thresholds, property & HTTP mocks                | `src/**/*.test.{ts,tsx}`, `vitest.config.ts`            | `npm run test:cov`                                                                 |
+| **Testing**           | >= 88% branch, >= 96% statement, and >= 97% line/fn thresholds, property & HTTP mocks       | `src/**/*.test.{ts,tsx}`, `vitest.config.ts`            | `npm run test:cov`                                                                 |
 | **Accessibility**     | Dual-signal badges, WCAG 2.1 AA axe & contrast checks, SVG data table                       | `src/shared/`, `src/index.css`, `e2e/a11y.spec.ts`      | `npm run test -- src/shared/contrast.test.ts` && `npm run e2e -- e2e/a11y.spec.ts` |
 | **Problem Alignment** | 19 catalog actions, 8 Indian cities, personalized exposure budget                           | `src/domain/actions.catalog.ts`                         | `npm run test -- src/domain/actions.test.ts`                                       |
 

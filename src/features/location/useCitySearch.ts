@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { searchCities } from '../../data/geocode';
 import type { GeoLocation } from '../../data/types';
+import { SEARCH_DEBOUNCE_MS } from '../../config/constants';
+import { createSystemTimers, type Timers } from '../../domain/ports';
 
 export interface UseCitySearchResult {
   readonly searchQuery: string;
@@ -11,8 +13,10 @@ export interface UseCitySearchResult {
   readonly clearSearch: () => void;
 }
 
+const DEFAULT_TIMERS: Timers = createSystemTimers();
+
 /** Manages debounced city geocoding search state and async request lifecycle. */
-export function useCitySearch(): UseCitySearchResult {
+export function useCitySearch(timers: Timers = DEFAULT_TIMERS): UseCitySearchResult {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<readonly GeoLocation[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -31,7 +35,7 @@ export function useCitySearch(): UseCitySearchResult {
     setSearchError(null);
 
     let isCurrent = true;
-    const timer: ReturnType<typeof setTimeout> = setTimeout(async () => {
+    const cancelTimer = timers.after(SEARCH_DEBOUNCE_MS, async () => {
       const res = await searchCities(trimmed);
       if (!isCurrent) {
         return;
@@ -43,13 +47,13 @@ export function useCitySearch(): UseCitySearchResult {
         setSearchError(res.error);
         setSearchResults([]);
       }
-    }, 400);
+    });
 
     return () => {
       isCurrent = false;
-      clearTimeout(timer);
+      cancelTimer();
     };
-  }, [searchQuery]);
+  }, [searchQuery, timers]);
 
   const clearSearch = useCallback(() => {
     setSearchQuery('');

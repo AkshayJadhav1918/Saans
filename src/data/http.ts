@@ -1,6 +1,8 @@
+import { createSystemTimers, type Timers } from '../domain/ports';
 import { err, ok, type Result } from '../domain/result';
 
 const DEFAULT_TIMEOUT_MS = 8000;
+const SYSTEM_TIMERS: Timers = createSystemTimers();
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024; // 2MB safety limit
 
 function isAbortError(error: unknown): boolean {
@@ -26,9 +28,10 @@ export async function fetchJson(
   url: string,
   init?: RequestInit,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  timers: Timers = SYSTEM_TIMERS,
 ): Promise<Result<unknown, string>> {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const cancelTimeout = timers.after(timeoutMs, () => controller.abort());
 
   try {
     const response = await fetch(url, {
@@ -52,6 +55,6 @@ export async function fetchJson(
     }
     return err('http.error.network_failure');
   } finally {
-    clearTimeout(timeoutId);
+    cancelTimeout();
   }
 }
