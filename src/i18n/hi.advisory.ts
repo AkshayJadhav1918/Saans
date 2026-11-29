@@ -4,6 +4,7 @@ export const hiAdvisory: Record<keyof typeof enAdvisory, string> = {
   // Community Advisory Panel
   'community.title': 'सामुदायिक एवं संस्थागत सलाह',
   'community.subtitle': 'आरडब्ल्यूए (RWA), स्कूलों और संस्थानों के लिए आवश्यक दिशानिर्देश',
+  'community.school.badge_label': 'स्कूल की बाहरी गतिविधि स्थिति:',
   'community.school.status': 'स्कूल खेलकूद और बाहरी प्रार्थना सभा:',
   'community.school.permitted': 'अनुमति है (वायु गुणवत्ता सीमा के भीतर है)',
   'community.school.suspended': 'रोक / स्थगित (छात्रों को बाहरी भारी शारीरिक श्रम से बचाएं)',

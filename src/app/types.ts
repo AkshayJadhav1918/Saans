@@ -9,9 +9,9 @@ export interface NavTabItem {
 }
 
 export const NAV_TABS: readonly NavTabItem[] = [
-  { id: 'location', labelKey: 'app.nav.location', panelHeadingId: 'location-heading' },
+  { id: 'location', labelKey: 'app.nav.location', panelHeadingId: 'location-panel-heading' },
   { id: 'household', labelKey: 'app.nav.household', panelHeadingId: 'household-profile-heading' },
   { id: 'plan', labelKey: 'app.nav.plan', panelHeadingId: 'exposure-plan-heading' },
-  { id: 'ask', labelKey: 'app.nav.ask', panelHeadingId: 'ask-saans-heading' },
+  { id: 'ask', labelKey: 'app.nav.ask', panelHeadingId: 'ask-panel-heading' },
   { id: 'community', labelKey: 'app.nav.community', panelHeadingId: 'community-advisory-heading' },
 ];

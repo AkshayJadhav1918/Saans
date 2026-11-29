@@ -1,13 +1,24 @@
 import type { HourlySeries } from '../../domain/types';
 import type { Language } from '../../i18n';
 import { translate } from '../../i18n';
-import { Card, Chart } from '../../shared';
+import { Card, Chart, type ChartLabels } from '../../shared';
 import type { BestWindowViewModel } from './plan.types';
 
 export interface BestWindowsCardProps {
   readonly windows: readonly BestWindowViewModel[];
   readonly hourly: HourlySeries;
   readonly lang: Language;
+}
+
+function chartLabels(lang: Language): ChartLabels {
+  return {
+    showChart: translate(lang, 'chart.show_chart'),
+    showTable: translate(lang, 'chart.show_table'),
+    empty: translate(lang, 'chart.empty'),
+    hour: translate(lang, 'chart.col.hour'),
+    pm25: translate(lang, 'chart.col.pm25'),
+    aqi: translate(lang, 'chart.col.aqi'),
+  };
 }
 
 /** Renders optimal low-exposure daily time windows and the diurnal air pollution line chart. */
@@ -45,8 +56,9 @@ export function BestWindowsCard({ windows, hourly, lang }: BestWindowsCardProps)
       <div className="pt-2 border-t border-border/60">
         <Chart
           hourly={hourly}
-          title="24-Hour Diurnal PM2.5 Forecast"
-          description="Diurnal variation of particulate matter with optimal low-exposure windows"
+          title={translate(lang, 'chart.title')}
+          description={translate(lang, 'chart.description')}
+          labels={chartLabels(lang)}
         />
       </div>
     </Card>

@@ -1,9 +1,18 @@
 import { useState } from 'react';
 import type { HourlySeries } from '../domain/types';
 import { Button } from './Button';
-import type { ChartProps } from './props';
+import type { ChartLabels, ChartProps } from './props';
 
-export type { ChartProps };
+const DEFAULT_LABELS: ChartLabels = {
+  showChart: 'Show Chart',
+  showTable: 'Show Data Table',
+  empty: 'No hourly series available.',
+  hour: 'Hour',
+  pm25: 'PM2.5 (ug/m3)',
+  aqi: 'US AQI',
+};
+
+export type { ChartLabels, ChartProps };
 
 interface SvgProps {
   readonly hourly: HourlySeries;
@@ -70,9 +79,11 @@ function ChartSvg({ hourly, title, description }: SvgProps): JSX.Element {
 function ChartTable({
   hourly,
   title,
+  labels,
 }: {
   readonly hourly: HourlySeries;
   readonly title: string;
+  readonly labels: ChartLabels;
 }): JSX.Element {
   return (
     <div className="overflow-x-auto max-h-48 border border-border rounded-lg">
@@ -81,13 +92,13 @@ function ChartTable({
         <thead className="bg-bg-elevated border-b border-border text-text-muted sticky top-0">
           <tr>
             <th scope="col" className="p-2">
-              Hour
+              {labels.hour}
             </th>
             <th scope="col" className="p-2">
-              PM2.5 (ug/m3)
+              {labels.pm25}
             </th>
             <th scope="col" className="p-2">
-              US AQI
+              {labels.aqi}
             </th>
           </tr>
         </thead>
@@ -106,11 +117,17 @@ function ChartTable({
 }
 
 /** Accessible 24-hour diurnal air pollution line chart with an integrated data table alternative. */
-export function Chart({ hourly, title, description, className = '' }: ChartProps): JSX.Element {
+export function Chart({
+  hourly,
+  title,
+  description,
+  className = '',
+  labels = DEFAULT_LABELS,
+}: ChartProps): JSX.Element {
   const [showTable, setShowTable] = useState(false);
 
   if (hourly.length === 0) {
-    return <div className="text-sm text-text-muted">No hourly series available.</div>;
+    return <div className="text-sm text-text-muted">{labels.empty}</div>;
   }
 
   return (
@@ -122,12 +139,12 @@ export function Chart({ hourly, title, description, className = '' }: ChartProps
           onClick={() => setShowTable(!showTable)}
           className="text-xs py-1 px-3 min-h-[36px]"
         >
-          {showTable ? 'Show Chart' : 'Show Data Table'}
+          {showTable ? labels.showChart : labels.showTable}
         </Button>
       </div>
 
       {showTable ? (
-        <ChartTable hourly={hourly} title={title} />
+        <ChartTable hourly={hourly} title={title} labels={labels} />
       ) : (
         <ChartSvg hourly={hourly} title={title} description={description} />
       )}

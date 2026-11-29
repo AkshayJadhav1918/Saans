@@ -45,28 +45,17 @@ export interface AskActions {
 export async function executeAiQuestion(
   input: ExecuteQuestionInput,
 ): Promise<ExecuteQuestionResult> {
-  const hasKey = input.apiKey.trim().length > 0;
-  if (hasKey) {
-    const geminiRes = await GeminiProvider.answerQuestion({
-      question: input.question,
-      payload: input.payload,
-      apiKey: input.apiKey.trim(),
-    });
+  const apiKey = input.apiKey.trim();
+  const { question, payload } = input;
+  if (apiKey.length > 0) {
+    const geminiRes = await GeminiProvider.answerQuestion({ question, payload, apiKey });
     if (geminiRes.ok) {
       return { answer: geminiRes.value, isFallback: false };
     }
-    const fallbackAnswer = await answerWithFallback({
-      question: input.question,
-      payload: input.payload,
-    });
-    return { answer: fallbackAnswer, isFallback: true };
   }
 
-  const localAnswer = await answerWithFallback({
-    question: input.question,
-    payload: input.payload,
-  });
-  return { answer: localAnswer, isFallback: false };
+  const answer = await answerWithFallback({ question, payload });
+  return { answer, isFallback: apiKey.length > 0 };
 }
 
 /** Executes sanitized question query and constructs query history item. */

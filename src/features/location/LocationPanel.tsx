@@ -35,6 +35,7 @@ export function LocationPanel(): JSX.Element {
           }}
           label={translate(language, 'location.search.label')}
           placeholder={translate(language, 'location.search.placeholder')}
+          searchingLabel={translate(language, 'common.loading.search')}
         />
 
         <LiveAqiCard

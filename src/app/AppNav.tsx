@@ -51,7 +51,7 @@ export function AppNav({ activeTab, onSelectTab }: AppNavProps): React.JSX.Eleme
 
   return (
     <nav
-      aria-label="Application Sections"
+      aria-label={translate(language, 'common.nav.label')}
       className="border-b border-border bg-bg-surface px-4 sm:px-8 overflow-x-auto"
     >
       <div

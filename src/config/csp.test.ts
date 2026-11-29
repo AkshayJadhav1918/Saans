@@ -72,5 +72,8 @@ describe('Content Security Policy configuration', () => {
     expect(headers['Permissions-Policy']).toContain('camera=()');
     expect(headers['Strict-Transport-Security']).toBeDefined();
     expect(headers['Strict-Transport-Security']).toContain('max-age=');
+    expect(headers['Cross-Origin-Opener-Policy']).toBe('same-origin');
+    expect(headers['Cross-Origin-Resource-Policy']).toBe('same-origin');
+    expect(headers['X-Permitted-Cross-Domain-Policies']).toBe('none');
   });
 });

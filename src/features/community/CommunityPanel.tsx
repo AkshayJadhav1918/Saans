@@ -62,6 +62,7 @@ export function CommunityPanel({
       <CommunitySchoolCard
         schoolStatus={schoolStatus}
         statusHeading={translate(language, 'community.school.status')}
+        badgeLabel={translate(language, 'community.school.badge_label')}
       />
 
       <CommunityActionsCard

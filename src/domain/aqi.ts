@@ -14,12 +14,7 @@ export function classifyAqi(usAqi: number): AqiBand {
 
 /** Constructs an AqiResult record containing localized key and category band. */
 export function getAqiResult(usAqi: number): AqiResult {
-  const safeAqi = Math.max(0, Math.round(usAqi));
-  const band = classifyAqi(safeAqi);
-  for (const bp of AQI_BREAKPOINTS) {
-    if (bp.band === band) {
-      return { aqi: safeAqi, band, labelKey: bp.labelKey };
-    }
-  }
-  return { aqi: safeAqi, band: 'hazardous', labelKey: 'aqi.band.hazardous' };
+  const aqi = Math.max(0, Math.round(usAqi));
+  const band = classifyAqi(aqi);
+  return { aqi, band, labelKey: `aqi.band.${band}` };
 }

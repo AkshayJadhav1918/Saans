@@ -4,6 +4,7 @@ export const enAdvisory = {
   'community.subtitle':
     'Actionable guidelines for Residents Welfare Associations (RWAs), schools, and offices',
   'community.school.status': 'School Outdoor Sports & Assemblies:',
+  'community.school.badge_label': 'School outdoor status:',
   'community.school.permitted': 'PERMITTED (Air quality within acceptable parameters)',
   'community.school.suspended': 'RESTRICTED / SUSPENDED (Avoid heavy outdoor student exertion)',
   'community.actions.title': 'Recommended Collective Civic Actions',

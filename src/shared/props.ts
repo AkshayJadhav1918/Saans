@@ -85,11 +85,21 @@ export interface SpinnerProps {
   readonly className?: string | undefined;
 }
 
+export interface ChartLabels {
+  readonly showChart: string;
+  readonly showTable: string;
+  readonly empty: string;
+  readonly hour: string;
+  readonly pm25: string;
+  readonly aqi: string;
+}
+
 export interface ChartProps {
   readonly hourly: HourlySeries;
   readonly title: string;
   readonly description: string;
   readonly className?: string | undefined;
+  readonly labels?: ChartLabels | undefined;
 }
 
 export interface IconProps extends SVGProps<SVGSVGElement> {

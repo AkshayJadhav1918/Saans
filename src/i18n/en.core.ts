@@ -114,6 +114,22 @@ export const enCore = {
   'ask.fallback_notice':
     'Cloud provider unavailable; deterministic local template guidance applied.',
 
+  // Common UI & Chart
+  'common.nav.label': 'Application sections',
+  'common.loading.workspace': 'Loading air quality workspace...',
+  'common.loading.plan': 'Calculating personalized exposure budget...',
+  'common.loading.search': 'Searching cities...',
+  'common.loading.air': 'Loading air quality...',
+  'common.empty.air': 'No air quality data available. Please select a city.',
+  'chart.title': '24-Hour Diurnal PM2.5 Forecast',
+  'chart.description': 'Diurnal variation of particulate matter with optimal low-exposure windows',
+  'chart.show_chart': 'Show Chart',
+  'chart.show_table': 'Show Data Table',
+  'chart.empty': 'No hourly series available.',
+  'chart.col.hour': 'Hour',
+  'chart.col.pm25': 'PM2.5 (ug/m3)',
+  'chart.col.aqi': 'US AQI',
+
   // Export & Data Management
   'export.ics.button': 'Add to Calendar (.ics)',
   'export.text.button': 'Copy Summary Text',

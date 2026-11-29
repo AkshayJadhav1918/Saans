@@ -113,6 +113,22 @@ export const hiCore: Record<keyof typeof enCore, string> = {
   'ask.loading': 'सत्यापित जानकारी का विश्लेषण हो रहा है...',
   'ask.fallback_notice': 'क्लाउड सेवा अनुपलब्ध होने के कारण ऑन-डिवाइस सुरक्षित उत्तर दिया गया है।',
 
+  // Common UI & Chart
+  'common.nav.label': 'एप्लिकेशन अनुभाग',
+  'common.loading.workspace': 'वायु गुणवत्ता कार्यक्षेत्र लोड हो रहा है...',
+  'common.loading.plan': 'व्यक्तिगत एक्सपोज़र बजट की गणना हो रही है...',
+  'common.loading.search': 'शहर खोजे जा रहे हैं...',
+  'common.loading.air': 'वायु गुणवत्ता लोड हो रही है...',
+  'common.empty.air': 'वायु गुणवत्ता डेटा उपलब्ध नहीं है। कृपया कोई शहर चुनें।',
+  'chart.title': '24 घंटे का PM2.5 पूर्वानुमान',
+  'chart.description': 'कम जोखिम वाले समय-खंडों के साथ कणीय प्रदूषण का दैनिक उतार-चढ़ाव',
+  'chart.show_chart': 'चार्ट दिखाएं',
+  'chart.show_table': 'डेटा तालिका दिखाएं',
+  'chart.empty': 'घंटेवार डेटा उपलब्ध नहीं है।',
+  'chart.col.hour': 'घंटा',
+  'chart.col.pm25': 'PM2.5 (ug/m3)',
+  'chart.col.aqi': 'US AQI',
+
   // Export & Data Management
   'export.ics.button': 'कैलेंडर में जोड़ें (.ics)',
   'export.text.button': 'सारांश कॉपी करें',

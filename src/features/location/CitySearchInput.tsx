@@ -10,6 +10,7 @@ export interface CitySearchInputProps {
   readonly onSelectCity: (city: GeoLocation) => void;
   readonly label: string;
   readonly placeholder: string;
+  readonly searchingLabel: string;
 }
 
 /** Accessible search input with debounced autocomplete results for Indian cities. */
@@ -22,6 +23,7 @@ export function CitySearchInput({
   onSelectCity,
   label,
   placeholder,
+  searchingLabel,
 }: CitySearchInputProps): JSX.Element {
   return (
     <div className="relative flex flex-col gap-1 text-left">
@@ -43,7 +45,7 @@ export function CitySearchInput({
         />
         {isSearching && (
           <div className="absolute right-2 flex items-center pointer-events-none">
-            <Spinner label="Searching cities..." className="p-0" />
+            <Spinner label={searchingLabel} className="p-0" />
           </div>
         )}
       </div>

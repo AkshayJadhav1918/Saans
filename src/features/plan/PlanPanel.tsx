@@ -93,7 +93,7 @@ export function PlanPanel({ clock, onNavigateTab }: PlanPanelProps = {}): JSX.El
     return (
       <Section id="exposure-plan" title={title} subtitle={subtitle}>
         <div className="py-12 flex justify-center">
-          <Spinner label="Calculating personalized exposure budget..." />
+          <Spinner label={translate(language, 'common.loading.plan')} />
         </div>
       </Section>
     );

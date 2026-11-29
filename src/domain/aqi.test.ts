@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { classifyAqi, getAqiResult } from './aqi';
-import { AQI_DATA_SOURCE, type AqiBreakpoint } from '../config/aqi-constants';
+import { AQI_BREAKPOINTS, AQI_DATA_SOURCE, type AqiBreakpoint } from '../config/aqi-constants';
 
 const cases: Array<[number, string]> = [
   [-10, 'good'],
@@ -56,5 +56,11 @@ describe('AQI categorization engine', () => {
     expect(classifyAqi(600)).toBe('hazardous');
     const res = getAqiResult(650);
     expect(res.band).toBe('hazardous');
+  });
+
+  it('keeps every breakpoint label key aligned with the derived band key', () => {
+    for (const bp of AQI_BREAKPOINTS) {
+      expect(getAqiResult(bp.min).labelKey).toBe(bp.labelKey);
+    }
   });
 });

@@ -1,4 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import { translate } from '../i18n';
 import { SkipLink, Spinner } from '../shared';
 import { loadPersistedState, savePersistedState } from '../state/persist';
 import { useAppStore } from '../state/store';
@@ -44,6 +45,7 @@ function renderActivePanel(
 /** Primary accessible application shell assembling landmarks, navigation, and lazy-loaded features. */
 export function App(): React.JSX.Element {
   const [activeTab, setActiveTab] = useState<NavTabId>('location');
+  const language = useAppStore((s) => s.language);
 
   useEffect(() => {
     const loaded = loadPersistedState();
@@ -103,7 +105,7 @@ export function App(): React.JSX.Element {
           <Suspense
             fallback={
               <div className="py-16 flex justify-center items-center">
-                <Spinner label="Loading air quality workspace..." />
+                <Spinner label={translate(language, 'common.loading.workspace')} />
               </div>
             }
           >

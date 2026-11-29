@@ -39,7 +39,7 @@ export function LiveAqiCard({ model, isLoading, error, onRetry }: LiveAqiCardPro
   if (isLoading) {
     return (
       <Card className="flex flex-col items-center justify-center p-8 min-h-[200px]">
-        <Spinner label="Loading air quality..." />
+        <Spinner label={translate(language, 'common.loading.air')} />
       </Card>
     );
   }
@@ -64,7 +64,7 @@ export function LiveAqiCard({ model, isLoading, error, onRetry }: LiveAqiCardPro
   if (!model) {
     return (
       <Card className="p-6 text-center text-text-muted">
-        <p>No air quality data available. Please select a city.</p>
+        <p>{translate(language, 'common.empty.air')}</p>
       </Card>
     );
   }

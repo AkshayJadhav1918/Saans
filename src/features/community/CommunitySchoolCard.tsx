@@ -5,12 +5,14 @@ import type { SchoolStatusDisplay } from './community.viewmodel';
 export interface CommunitySchoolCardProps {
   readonly schoolStatus: SchoolStatusDisplay;
   readonly statusHeading: string;
+  readonly badgeLabel: string;
 }
 
 /** School outdoor physical activity and assembly safety threshold card. */
 export function CommunitySchoolCard({
   schoolStatus,
   statusHeading,
+  badgeLabel,
 }: CommunitySchoolCardProps): React.JSX.Element {
   const schoolBadgeStyle = schoolStatus.isPermitted
     ? 'bg-teal-light text-teal-dark border-teal'
@@ -30,7 +32,7 @@ export function CommunitySchoolCard({
         <span
           className={`inline-flex items-center justify-center px-3 py-1.5 rounded-md text-xs font-bold tracking-wide uppercase border ${schoolBadgeStyle}`}
         >
-          <VisuallyHidden>School outdoor status: </VisuallyHidden>
+          <VisuallyHidden>{badgeLabel} </VisuallyHidden>
           <span>{schoolStatus.badge}</span>
         </span>
       </div>
